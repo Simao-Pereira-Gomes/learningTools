@@ -7,13 +7,13 @@ export interface Term {
   concept: string
 }
 
-export interface Scenario {
+export interface Scenario<Start = Setup> {
   /** The URL path: `#/service-bus/<id>`. Share links depend on it, so never rename one. */
   id: string
   /** Short, for the list of links. */
   name: string
   title: string
-  setup: Setup
+  setup: Start
   explanation: string
   /** Things for the viewer to do. */
   steps: string[]
