@@ -4,6 +4,7 @@
   import type { LoggedEvent } from '../engine'
   import EventLog from './EventLog.svelte'
   import PlaybackControls from './PlaybackControls.svelte'
+  import ShareButton from './ShareButton.svelte'
 
   interface Props {
     title: string
@@ -11,12 +12,14 @@
       current: { events: LoggedEvent[] }
     }
     describe: (event: LoggedEvent) => string
+    /** Makes a Share link to what is on screen. */
+    share: () => Promise<string>
     diagram: Snippet
     actions: Snippet
     explanation: Snippet
   }
 
-  let { title, playback, describe, diagram, actions, explanation }: Props = $props()
+  let { title, playback, describe, share, diagram, actions, explanation }: Props = $props()
 </script>
 
 <main>
@@ -30,6 +33,7 @@
     <section class="controls" aria-label="Controls">
       <PlaybackControls {playback} />
       {@render actions()}
+      <ShareButton {share} />
     </section>
   </div>
 
