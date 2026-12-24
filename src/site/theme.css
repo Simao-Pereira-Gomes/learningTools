@@ -1,41 +1,141 @@
+@import "tailwindcss";
+
+/* Variants the shadcn tabs use. */
+@custom-variant data-horizontal (&[data-orientation="horizontal"]);
+@custom-variant data-vertical (&[data-orientation="vertical"]);
+@custom-variant data-active (&[data-state="active"]);
+
+/* The names are shadcn's. Colours are hex, so that both themes come from one declaration. */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f7f8fa, #11151c);
-  --surface: light-dark(#ffffff, #1a202a);
-  --text: light-dark(#1c2430, #eef1f6);
-  --muted: light-dark(#4a5362, #b4bdcc);
-  --border: light-dark(#727d8f, #7d889b);
-  --accent: light-dark(#1d63d1, #7fb0ff);
-  --on-accent: light-dark(#ffffff, #0b1220);
-  font-family: system-ui, sans-serif;
+  --background: light-dark(#f6f7fb, #0b0e14);
+  --foreground: light-dark(#111827, #e8ecf4);
+  --card: light-dark(#ffffff, #131824);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: light-dark(#4f46e5, #8b93ff);
+  --primary-foreground: light-dark(#ffffff, #0b0e14);
+  --secondary: light-dark(#e9ebf3, #222a3a);
+  --secondary-foreground: var(--foreground);
+  --muted: light-dark(#eef0f6, #1b2130);
+  --muted-foreground: light-dark(#4f586a, #a3aec2);
+  --accent: light-dark(#e8eafc, #262f42);
+  --accent-foreground: var(--foreground);
+  --destructive: light-dark(#c81e1e, #f87171);
+  --border: light-dark(#cdd2de, #2e374a);
+  --input: light-dark(#8b93a5, #5d6880);
+  --ring: var(--primary);
+  --ok: light-dark(#047857, #34d399);
+  --warn: light-dark(#b45309, #fbbf24);
+  --radius: 0.75rem;
+  font-family: ui-sans-serif, system-ui, sans-serif;
   /* Larger than the browser default, to be read from the back of a room. */
   font-size: 18px;
 }
 
-:root[data-theme='light'] {
+:root[data-theme="light"] {
   color-scheme: light;
 }
 
-:root[data-theme='dark'] {
+:root[data-theme="dark"] {
   color-scheme: dark;
 }
 
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
 }
 
-button {
-  font: inherit;
-  padding: 0.4rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: 0.4rem;
-  background: var(--surface);
-  color: inherit;
-  cursor: pointer;
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    margin: 0;
+    background: var(--background);
+    color: var(--foreground);
+  }
+
+  a {
+    color: var(--primary);
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  h1 {
+    font-size: 1.4rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  h2 {
+    font-size: 1.1rem;
+    font-weight: 650;
+    margin-block: 0.5rem 0.25rem;
+  }
+
+  h3 {
+    font-weight: 650;
+    margin-block: 0.75rem 0.25rem;
+  }
+
+  ol {
+    list-style: decimal;
+  }
+
+  input,
+  select {
+    border: 1px solid var(--input);
+    border-radius: 0.5rem;
+    background: var(--card);
+    padding: 0.3rem 0.5rem;
+  }
 }
 
-a {
-  color: var(--accent);
+@keyframes flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+/* The lines Messages travel along. */
+.wire {
+  fill: none;
+  stroke: var(--input);
+  stroke-width: 2;
+  stroke-dasharray: 6 6;
+  animation: flow 1.2s linear infinite;
+}
+
+.wire.broken {
+  stroke: var(--destructive);
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wire {
+    animation: none;
+  }
 }

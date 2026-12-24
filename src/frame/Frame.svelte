@@ -1,108 +1,137 @@
-<!-- The layout every Visualizer shares: diagram, controls below, event log and explanation at the side. -->
+<!-- The layout every Visualizer shares, on one screen: diagram and controls, with guide, events and notes at the side. -->
 <script lang="ts">
-  import type { ComponentProps, Snippet } from 'svelte'
-  import type { LoggedEvent } from '../engine'
-  import EventLog from './EventLog.svelte'
-  import PlaybackControls from './PlaybackControls.svelte'
-  import ShareButton from './ShareButton.svelte'
+  import * as Card from "$lib/components/ui/card";
+  import * as Tabs from "$lib/components/ui/tabs";
+  import type { ComponentProps, Snippet } from "svelte";
+  import { prefersReducedMotion } from "svelte/motion";
+  import { fly } from "svelte/transition";
+  import type { LoggedEvent } from "../engine";
+  import EventLog from "./EventLog.svelte";
+  import PlaybackControls from "./PlaybackControls.svelte";
+  import ShareButton from "./ShareButton.svelte";
 
   interface Props {
-    title: string
-    playback: ComponentProps<typeof PlaybackControls>['playback'] & {
-      current: { events: LoggedEvent[] }
-      differsFromShared: boolean
-    }
-    describe: (event: LoggedEvent) => string
+    title: string;
+    playback: ComponentProps<typeof PlaybackControls>["playback"] & {
+      current: { events: LoggedEvent[]; moment: number };
+      differsFromShared: boolean;
+    };
+    describe: (event: LoggedEvent) => string;
     /** Makes a Share link to what is on screen. */
-    share: () => Promise<string>
-    diagram: Snippet
-    actions: Snippet
-    explanation: Snippet
+    share: () => Promise<string>;
+    /** Links to the other pages of the Visualizer. */
+    nav: Snippet;
+    diagram: Snippet;
+    actions: Snippet;
+    explanation: Snippet;
+    notes: Snippet;
+    /** What has happened over time, shown under the diagram. */
+    history?: Snippet;
   }
 
-  let { title, playback, describe, share, diagram, actions, explanation }: Props = $props()
+  let {
+    title,
+    playback,
+    describe,
+    share,
+    nav,
+    diagram,
+    actions,
+    explanation,
+    notes,
+    history,
+  }: Props = $props();
+
+  const latest = $derived(playback.current.events.at(-1));
+  let tab = $state("guide");
 </script>
 
-<main>
-  <header>
-    <a href="#/">All visualizers</a>
-    <h1>{title}</h1>
+<main class="flex h-dvh min-h-[36rem] flex-col gap-3 px-4 py-3">
+  <!-- The room on the right is for the site's buttons. -->
+  <header class="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 pr-28">
+    <a
+      href="#/"
+      class="text-muted-foreground no-underline hover:text-foreground"
+      aria-label="All visualizers"
+    >
+      ←
+    </a>
+    <h1 class="text-[1.15rem]!">{title}</h1>
+    {@render nav()}
     {#if playback.differsFromShared}
-      <p role="alert">
-        This replay differs from what was shared, because the simulation has changed since the link was made.
+      <p
+        role="alert"
+        class="basis-full rounded-lg border-2 border-primary px-4 py-1"
+      >
+        This replay differs from what was shared, because the simulation has
+        changed since the link was made.
       </p>
     {/if}
   </header>
 
-  <div class="stage">
-    <section class="panel" aria-label="Diagram">{@render diagram()}</section>
-    <section class="controls" aria-label="Controls">
-      <PlaybackControls {playback} />
-      <ShareButton {share} />
-      {@render actions()}
-    </section>
+  <div
+    class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_clamp(15rem,24vw,20rem)] gap-3"
+  >
+    <div class="flex min-h-0 min-w-0 flex-col gap-2">
+      <Card.Root class="min-h-0 flex-1 gap-1 overflow-visible px-3 py-2">
+        <!-- The latest event, large enough for the back of the room. The event log says it too. -->
+        <div class="h-6 shrink-0 text-center" aria-hidden="true">
+          {#key playback.current.events.length}
+            <p
+              class="truncate text-[1.1rem] leading-6 font-semibold text-primary"
+              data-testid="headline"
+              in:fly={{
+                y: 8,
+                duration: prefersReducedMotion.current ? 0 : 250,
+              }}
+            >
+              {latest ? describe(latest) : ""}
+            </p>
+          {/key}
+        </div>
+        <section class="min-h-0 flex-1" aria-label="Diagram">
+          {@render diagram()}
+        </section>
+        <section
+          class="flex shrink-0 flex-wrap items-center gap-2 border-t pt-2"
+          aria-label="Controls"
+        >
+          <PlaybackControls {playback} />
+          <ShareButton {share} />
+          <!-- On rows of their own, under the playback. -->
+          <div class="flex basis-full flex-wrap items-stretch gap-2">
+            {@render actions()}
+          </div>
+        </section>
+      </Card.Root>
+      {@render history?.()}
+    </div>
+
+    <aside class="min-h-0 text-[0.85rem]">
+      <Card.Root class="h-full px-3 py-2">
+        <Tabs.Root bind:value={tab} class="flex min-h-0 flex-1 flex-col">
+          <Tabs.List class="w-full shrink-0">
+            <Tabs.Trigger value="guide">Guide</Tabs.Trigger>
+            <Tabs.Trigger value="events">
+              Events ({playback.current.events.length})
+            </Tabs.Trigger>
+            <Tabs.Trigger value="notes">Notes</Tabs.Trigger>
+          </Tabs.List>
+          <Tabs.Content value="guide" class="min-h-0 overflow-y-auto">
+            <section aria-label="Explanation">{@render explanation()}</section>
+          </Tabs.Content>
+          <Tabs.Content value="events" class="flex min-h-0 flex-col">
+            <EventLog
+              events={playback.current.events}
+              {describe}
+              shown={tab === "events"}
+            />
+          </Tabs.Content>
+          <Tabs.Content value="notes" class="min-h-0 overflow-y-auto">
+            <section aria-label="Explanation">{@render notes()}</section>
+          </Tabs.Content>
+        </Tabs.Root>
+      </Card.Root>
+    </aside>
   </div>
-
-  <aside>
-    <div class="panel"><EventLog events={playback.current.events} {describe} /></div>
-    <section class="panel" aria-label="Explanation">{@render explanation()}</section>
-  </aside>
 </main>
-
-<style>
-  main {
-    /* What a diagram may take and still leave the controls on screen. */
-    --diagram-height: max(20rem, min(62vh, 100vh - 21rem));
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(16rem, 28vw, 22rem);
-    gap: 1rem;
-    padding: 1rem;
-  }
-
-  header {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 1rem;
-  }
-
-  h1 {
-    margin: 0;
-  }
-
-  [role='alert'] {
-    flex-basis: 100%;
-    margin: 0.5rem 0 0;
-    padding: 0.5rem 1rem;
-    border: 2px solid var(--accent);
-    border-radius: 0.6rem;
-  }
-
-  .stage,
-  aside {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-  }
-
-  .panel {
-    padding: 0 1rem;
-    border: 1px solid var(--border);
-    border-radius: 0.6rem;
-    background: var(--surface);
-  }
-
-  .controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-
-  /* A narrow projector: tighter buttons, for one row fewer. */
-  @media (max-width: 1200px) {
-    .controls :global(button) {
-      padding-inline: 0.6rem;
-    }
-  }
-</style>

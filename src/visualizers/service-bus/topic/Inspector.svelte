@@ -1,29 +1,45 @@
 <!-- The properties of a Message: what filters act on. -->
 <script lang="ts">
-  import type { State } from './rules'
+  import { Button } from "$lib/components/ui/button";
+  import type { State } from "./rules";
 
-  let { state: current }: { state: State } = $props()
+  let { state: current }: { state: State } = $props();
 
-  let chosen = $state<string>()
+  let chosen = $state<string>();
   // Stepping back can remove the Message that was being inspected.
-  const message = $derived(chosen ? current.published[chosen] : undefined)
+  const message = $derived(chosen ? current.published[chosen] : undefined);
   const holders = $derived(
-    current.subscriptions.filter((s) => s.queue.waiting.some((m) => m.id === chosen)).map((s) => s.name),
-  )
+    current.subscriptions
+      .filter((s) => s.queue.waiting.some((m) => m.id === chosen))
+      .map((s) => s.name)
+  );
 </script>
 
 {#if Object.keys(current.published).length > 0}
   <div class="messages">
     {#each Object.keys(current.published) as id (id)}
-      <button popovertarget="inspector" popovertargetaction="show" aria-pressed={id === chosen} onclick={() => (chosen = id)}>
+      <Button
+        variant="outline"
+        size="sm"
+        class={id === chosen ? "border-primary font-semibold" : ""}
+        popovertarget="inspector"
+        popovertargetaction="show"
+        aria-pressed={id === chosen}
+        onclick={() => (chosen = id)}
+      >
         Inspect {id}
-      </button>
+      </Button>
     {/each}
   </div>
 {/if}
 
 <!-- Over the side of the page, so that the diagram stays where it is. -->
-<div id="inspector" popover role="dialog" aria-label={message ? `Message ${message.messageId}` : 'Message'}>
+<div
+  id="inspector"
+  popover
+  role="dialog"
+  aria-label={message ? `Message ${message.messageId}` : "Message"}
+>
   {#if message}
     <section aria-label="Message {message.messageId}">
       <h2>Message {message.messageId}</h2>
@@ -51,15 +67,22 @@
       </dl>
       <dl>
         <dt>Copies held by</dt>
-        <dd>{holders.join(', ') || 'no subscription'}</dd>
+        <dd>{holders.join(", ") || "no subscription"}</dd>
       </dl>
     </section>
   {/if}
-  <button popovertarget="inspector" popovertargetaction="hide">Close</button>
+  <Button
+    variant="outline"
+    popovertarget="inspector"
+    popovertargetaction="hide"
+  >
+    Close
+  </Button>
 </div>
 
 <style>
   [popover] {
+    position: fixed;
     inset: 1rem 1rem auto auto;
     margin: 0;
     width: min(24rem, 90vw);
@@ -69,8 +92,8 @@
     padding: 0 1rem 1rem;
     border: 2px solid var(--border);
     border-radius: 0.6rem;
-    background: var(--surface);
-    color: var(--text);
+    background: var(--card);
+    color: var(--foreground);
   }
 
   .messages {
@@ -80,15 +103,6 @@
     max-height: 8rem;
     overflow-y: auto;
     padding-bottom: 0.5rem;
-  }
-
-  .messages button {
-    padding: 0.15rem 0.6rem;
-  }
-
-  [aria-pressed='true'] {
-    border-color: var(--accent);
-    font-weight: 600;
   }
 
   dl {

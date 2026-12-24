@@ -1,51 +1,86 @@
 <script lang="ts">
+  import { Button } from "$lib/components/ui/button";
+
   interface Props {
     playback: {
-      playing: boolean
-      speed: number
-      play(): void
-      pause(): void
-      stepForward(): void
-      stepBack(): void
-      rewind(): void
-      reset(): void
-    }
+      playing: boolean;
+      speed: number;
+      current: { moment: number };
+      play(): void;
+      pause(): void;
+      stepForward(): void;
+      stepBack(): void;
+      rewind(): void;
+      reset(): void;
+    };
   }
 
-  let { playback }: Props = $props()
+  let { playback }: Props = $props();
 
-  const speeds = [0.25, 0.5, 1, 2, 4, 10]
+  const speeds = [0.25, 0.5, 1, 2, 4, 10];
 </script>
 
-<button onclick={() => playback.rewind()}>Rewind</button>
-<button onclick={() => playback.stepBack()}>Step back</button>
-{#if playback.playing}
-  <button onclick={() => playback.pause()}>Pause</button>
-{:else}
-  <button onclick={() => playback.play()}>Play</button>
-{/if}
-<button onclick={() => playback.stepForward()}>Step forward</button>
-<button onclick={() => playback.reset()}>Reset</button>
-<label>
-  Speed
-  <select bind:value={() => playback.speed, (value) => (playback.speed = value)}>
+<div class="flex items-center gap-0.5 rounded-full border bg-background p-0.5">
+  <Button
+    variant="ghost"
+    size="icon-sm"
+    aria-label="Rewind"
+    title="Rewind"
+    onclick={() => playback.rewind()}
+  >
+    ⏮
+  </Button>
+  <Button
+    variant="ghost"
+    size="icon-sm"
+    aria-label="Step back"
+    title="Step back"
+    onclick={() => playback.stepBack()}
+  >
+    ◀
+  </Button>
+  <Button
+    size="sm"
+    class="w-10 rounded-full"
+    aria-label={playback.playing ? "Pause" : "Play"}
+    title={playback.playing ? "Pause" : "Play"}
+    onclick={() => (playback.playing ? playback.pause() : playback.play())}
+  >
+    {playback.playing ? "❚❚" : "►"}
+  </Button>
+  <Button
+    variant="ghost"
+    size="icon-sm"
+    aria-label="Step forward"
+    title="Step forward"
+    onclick={() => playback.stepForward()}
+  >
+    ▶
+  </Button>
+  <Button
+    variant="ghost"
+    size="icon-sm"
+    aria-label="Reset"
+    title="Reset"
+    onclick={() => playback.reset()}
+  >
+    ↺
+  </Button>
+  <div class="flex" role="group" aria-label="Speed">
     {#each speeds as speed (speed)}
-      <option value={speed}>{speed}×</option>
+      <button
+        class="rounded-md px-1 text-[0.75rem] aria-pressed:bg-secondary aria-pressed:font-semibold"
+        aria-pressed={playback.speed === speed}
+        onclick={() => (playback.speed = speed)}
+      >
+        {speed}×
+      </button>
     {/each}
-  </select>
-</label>
-
-<style>
-  select {
-    font: inherit;
-    padding: 0.4rem;
-    border: 1px solid var(--border);
-    border-radius: 0.4rem;
-    background: var(--surface);
-    color: inherit;
-  }
-
-  label {
-    align-self: center;
-  }
-</style>
+  </div>
+  <span
+    class="px-1.5 font-mono text-[0.75rem] text-muted-foreground tabular-nums"
+    aria-label="Simulated time"
+  >
+    {(playback.current.moment / 1000).toFixed(1)}s
+  </span>
+</div>

@@ -1,39 +1,36 @@
 <script lang="ts">
-  import type { LoggedEvent } from '../engine'
+  import type { LoggedEvent } from "../engine";
 
-  let { events, describe }: { events: LoggedEvent[]; describe: (event: LoggedEvent) => string } = $props()
+  interface Props {
+    events: LoggedEvent[];
+    describe: (event: LoggedEvent) => string;
+    /** A hidden list cannot be scrolled, so it is done again when shown. */
+    shown: boolean;
+  }
 
-  let list: HTMLOListElement
+  let { events, describe, shown }: Props = $props();
+
+  let list: HTMLOListElement;
   // A replay makes a new list every frame; only its length says whether anything happened.
-  const count = $derived(events.length)
+  const count = $derived(events.length);
 
   $effect(() => {
-    if (count > 0) list.scrollTop = list.scrollHeight
-  })
+    if (shown && count > 0) list.scrollTop = list.scrollHeight;
+  });
 </script>
 
-<section aria-label="Event log">
-  <h2>Event log</h2>
+<section class="flex min-h-0 flex-col" aria-label="Event log">
   {#if events.length === 0}
-    <p>Nothing has happened yet.</p>
+    <p class="text-muted-foreground">Nothing has happened yet.</p>
   {/if}
-  <ol bind:this={list}>
+  <ol class="min-h-0 list-none overflow-y-auto" bind:this={list}>
     {#each events as event, index (index)}
-      <li><time>{(event.at / 1000).toFixed(1)}s</time> {describe(event)}</li>
+      <li class="border-b py-1 last:border-0">
+        <time class="mr-1 text-muted-foreground tabular-nums">
+          {(event.at / 1000).toFixed(1)}s
+        </time>
+        {describe(event)}
+      </li>
     {/each}
   </ol>
 </section>
-
-<style>
-  ol {
-    max-height: 40vh;
-    overflow-y: auto;
-    /* Room for two-digit numbers. */
-    padding-left: 2.5rem;
-  }
-
-  time {
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-</style>

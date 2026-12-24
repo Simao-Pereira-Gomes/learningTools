@@ -1,52 +1,47 @@
 <script lang="ts">
-  import { fileFor, MAX_LINK_LENGTH } from './shareLink'
+  import { Button } from "$lib/components/ui/button";
+  import { fileFor, MAX_LINK_LENGTH } from "./shareLink";
 
-  let { share }: { share: () => Promise<string> } = $props()
+  let { share }: { share: () => Promise<string> } = $props();
 
-  let link = $state('')
-  let copied = $state(false)
+  let link = $state("");
+  let copied = $state(false);
 
-  const file = $derived(link.length > MAX_LINK_LENGTH ? fileFor(link) : undefined)
+  const file = $derived(
+    link.length > MAX_LINK_LENGTH ? fileFor(link) : undefined
+  );
 
   async function onclick() {
-    copied = false
-    link = await share()
-    if (link.length > MAX_LINK_LENGTH) return
+    copied = false;
+    link = await share();
+    if (link.length > MAX_LINK_LENGTH) return;
     // Not allowed everywhere. The link is on screen to be copied by hand.
     copied = await navigator.clipboard?.writeText(link).then(
       () => true,
-      () => false,
-    )
+      () => false
+    );
   }
 </script>
 
-<button {onclick}>Share</button>
+<Button variant="outline" {onclick}>Share</Button>
 {#if file}
-  <span>
+  <span class="self-center">
     Too long for a link.
-    <a href="data:text/plain,{file.contents}" download={file.name}>Download run file</a>
+    <a href="data:text/plain,{file.contents}" download={file.name}>
+      Download run file
+    </a>
   </span>
 {:else if link}
-  <label>
+  <label class="self-center">
     Share link
-    <input readonly value={link} onfocus={(event) => event.currentTarget.select()} />
+    <input
+      class="w-64"
+      readonly
+      value={link}
+      onfocus={(event) => event.currentTarget.select()}
+    />
   </label>
-  <span role="status">{copied ? 'Copied' : ''}</span>
+  <span class="self-center text-ok" role="status">
+    {copied ? "Copied" : ""}
+  </span>
 {/if}
-
-<style>
-  input {
-    font: inherit;
-    width: 16rem;
-    padding: 0.4rem;
-    border: 1px solid var(--border);
-    border-radius: 0.4rem;
-    background: var(--surface);
-    color: inherit;
-  }
-
-  label,
-  span {
-    align-self: center;
-  }
-</style>
