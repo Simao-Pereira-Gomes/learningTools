@@ -33,7 +33,8 @@
     return {
       type: 'correlation',
       ...(matchSubject && { subject: matchSubject }),
-      ...(matchName && { properties: { [matchName]: parseValue(matchValue) } }),
+      // Half a condition is kept, so that it is refused rather than silently dropped.
+      ...((matchName || matchValue) && { properties: { [matchName]: parseValue(matchValue) } }),
     }
   }
 

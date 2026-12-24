@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { replay, stepForward, type TimedAction } from '../../engine'
 import { rulesFor, type Action } from './rules'
-import { findScenario, scenarios } from './scenarios'
+import { findScenario, queuePages, scenarios } from './scenarios'
 
 const rules = rulesFor({ consumers: 1 })
 const act = (at: number, action: Action) => ({ at, action })
@@ -79,7 +79,8 @@ describe('which Consumer gets the next Message', () => {
   })
 })
 
-describe(`removing a Consumer (${QUEUES})`, () => {
+// Service Bus has no notion of removing a Consumer: except where a page is cited, these are the model's own choices.
+describe('removing a Consumer', () => {
   const ids = (moment: number, ...actions: TimedAction<Action>[]) =>
     at(moment, ...actions).state.consumers.map((c) => c.id)
 
@@ -87,7 +88,8 @@ describe(`removing a Consumer (${QUEUES})`, () => {
     expect(ids(0, addConsumer(0), removeConsumer(0, 'consumer-2'))).toEqual(['consumer-1'])
   })
 
-  // Senders and receivers do not have to be online at the same time.
+  // Senders and Consumers do not have to be online at the same time.
+  // https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-queues-topics-subscriptions#queues
   test('with no Consumers, Messages wait in the Queue until one is added', () => {
     const run = [removeConsumer(0, 'consumer-1'), send(0, 'a'), addConsumer(5000)]
 
@@ -143,6 +145,14 @@ describe('Scenarios', () => {
 
   test('competing consumers starts with three Consumers', () => {
     expect(consumersIn('competing-consumers')).toBe(3)
+  })
+
+  test.each(queuePages.map((page) => [page.name, page]))('%s says what is simplified, whatever the viewer then does', (_, page) => {
+    // Any queue page can add Consumers and send bad Messages.
+    expect(page.simplification).toContain('idle longest')
+    expect(page.simplification).toContain('dead-letter queue can only be looked at')
+    expect(page.simplification).toContain('peek-lock')
+    expect(page.simplification).toContain('lost connection')
   })
 
   test('each has its own link and a Simplification note', () => {

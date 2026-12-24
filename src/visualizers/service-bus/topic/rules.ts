@@ -49,12 +49,20 @@ function createSubscription(name: string, filter: Filter): Subscription {
   return { id, name, filter, queue: createQueue(id) }
 }
 
+function correlationRefusal({ subject, properties = {} }: Filter & { type: 'correlation' }): string | undefined {
+  const conditions = Object.entries(properties)
+  if (subject === undefined && conditions.length === 0) return 'A correlation filter needs at least one condition.'
+  if (conditions.some(([name]) => name === '')) return 'Say which property the value belongs to.'
+  if (conditions.some(([, value]) => value === '')) return 'Say what the property must equal.'
+}
+
 /** Why this Subscription cannot be created, in words for the viewer, or nothing if it can. */
 export function refusal(subscriptions: Subscription[], name: string, filter: Filter): string | undefined {
   if (subscriptions.length >= MAX_SUBSCRIPTIONS) return `There can be at most ${MAX_SUBSCRIPTIONS} subscriptions here.`
   if (name === '') return 'A subscription needs a name.'
   if (name.length > MAX_NAME_LENGTH) return `A name has at most ${MAX_NAME_LENGTH} characters.`
   if (subscriptions.some((s) => s.name.toLowerCase() === name.toLowerCase())) return `${name} already exists.`
+  if (filter.type === 'correlation') return correlationRefusal(filter)
   if (filter.type !== 'sql') return
   if (filter.expression.length > MAX_SQL_LENGTH) return `A SQL filter has at most ${MAX_SQL_LENGTH} characters.`
   try {

@@ -54,7 +54,7 @@ export const scenarios: Scenario<QueueSetup>[] = [
       'Remove the consumer, send a message, then add a consumer.',
     ],
     terms: [PRODUCER, QUEUE, CONSUMER],
-    simplification: `${DELIVERY} ${CRASH}`,
+    simplification: `${DELIVERY} ${SHARING} ${CRASH} ${DEAD_LETTER}`,
   },
   {
     id: 'competing-consumers',
@@ -70,7 +70,7 @@ export const scenarios: Scenario<QueueSetup>[] = [
     ],
     terms: [QUEUE, { term: 'Competing consumers', concept: 'load levelling across parallel consumers' }],
     simplification:
-      `${DELIVERY} ${SHARING} ${CRASH} A message can be delivered again if it is abandoned or its lock expires. ` +
+      `${DELIVERY} ${SHARING} ${CRASH} ${DEAD_LETTER} A message can be delivered again if it is abandoned or its lock expires. ` +
       'Unless slowed down, every consumer is equally fast; in reality a later message can finish first.',
   },
   {
@@ -94,7 +94,7 @@ export const scenarios: Scenario<QueueSetup>[] = [
       { term: 'Abandon', concept: 'negative acknowledgement' },
       { term: 'Delivery count', concept: 'retry counter' },
     ],
-    simplification: `${CRASH} ${DELIVERY} ${SHARING}`,
+    simplification: `${CRASH} ${DELIVERY} ${SHARING} ${DEAD_LETTER}`,
   },
   {
     id: 'dead-letter',
@@ -115,7 +115,7 @@ export const scenarios: Scenario<QueueSetup>[] = [
       { term: 'Max delivery count', concept: 'retry limit' },
       { term: 'Dead-letter reason', concept: 'failure details kept with the message' },
     ],
-    simplification: `${DEAD_LETTER} ${DELIVERY} ${CRASH}`,
+    simplification: `${DEAD_LETTER} ${DELIVERY} ${SHARING} ${CRASH}`,
   },
 ]
 
