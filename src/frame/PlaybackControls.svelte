@@ -17,19 +17,12 @@
 
   let { playback }: Props = $props();
 
+  let more = $state(false);
+
   const speeds = [0.25, 0.5, 1, 2, 4, 10];
 </script>
 
 <div class="flex items-center gap-0.5 rounded-full border bg-background p-0.5">
-  <Button
-    variant="ghost"
-    size="icon-sm"
-    aria-label="Rewind"
-    title="Rewind"
-    onclick={() => playback.rewind()}
-  >
-    ⏮
-  </Button>
   <Button
     variant="ghost"
     size="icon-sm"
@@ -59,24 +52,45 @@
   </Button>
   <Button
     variant="ghost"
-    size="icon-sm"
-    aria-label="Reset"
-    title="Reset"
-    onclick={() => playback.reset()}
+    size="sm"
+    aria-expanded={more}
+    title="Speed, rewind and reset"
+    aria-label="Speed, rewind and reset"
+    onclick={() => (more = !more)}
   >
-    ↺
+    {playback.speed}× ⋯
   </Button>
-  <div class="flex" role="group" aria-label="Speed">
-    {#each speeds as speed (speed)}
-      <button
-        class="rounded-md px-1 text-[0.75rem] aria-pressed:bg-secondary aria-pressed:font-semibold"
-        aria-pressed={playback.speed === speed}
-        onclick={() => (playback.speed = speed)}
-      >
-        {speed}×
-      </button>
-    {/each}
-  </div>
+  {#if more}
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label="Rewind"
+      title="Rewind"
+      onclick={() => playback.rewind()}
+    >
+      ⏮
+    </Button>
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label="Reset"
+      title="Reset"
+      onclick={() => playback.reset()}
+    >
+      ↺
+    </Button>
+    <div class="flex" role="group" aria-label="Speed">
+      {#each speeds as speed (speed)}
+        <button
+          class="rounded-md px-1 text-[0.75rem] aria-pressed:bg-secondary aria-pressed:font-semibold"
+          aria-pressed={playback.speed === speed}
+          onclick={() => (playback.speed = speed)}
+        >
+          {speed}×
+        </button>
+      {/each}
+    </div>
+  {/if}
   <span
     class="px-1.5 font-mono text-[0.75rem] text-muted-foreground tabular-nums"
     aria-label="Simulated time"

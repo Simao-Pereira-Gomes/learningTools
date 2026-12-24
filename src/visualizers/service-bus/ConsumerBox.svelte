@@ -32,7 +32,7 @@
     role="group"
     aria-label={name}
     class={[
-      "box-border flex h-full flex-col items-end justify-center gap-1 rounded-2xl border-2 bg-card py-1 pr-3 text-right transition-colors duration-300",
+      "group box-border flex h-full flex-col items-end justify-center gap-1 rounded-2xl border-2 bg-card py-1 pr-3 text-right transition-colors duration-300",
       crashed
         ? "border-dashed border-destructive"
         : message
@@ -49,7 +49,9 @@
     >
       {crashed ? "" : message ? "processing…" : "idle"}
     </div>
-    <div class="flex gap-1">
+    <div
+      class="flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+    >
       <button
         class={button}
         aria-label="Complete"

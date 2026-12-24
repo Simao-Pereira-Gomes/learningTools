@@ -1,4 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
+import {
+  moreActions,
+  morePlayback,
+  newSubscription,
+  publish,
+  showGuide,
+} from "./helpers";
 
 // Takes over the browser's clock, so simulated time only moves when a test says so.
 async function openWithFrozenClock(page: Page, url: string) {
@@ -37,6 +44,7 @@ test("a Share link opens paused at the shared Moment, with its history", async (
   const recipient = await context.newPage();
   await openWithFrozenClock(recipient, link);
 
+  await showGuide(recipient);
   await expect(
     recipient.getByRole("heading", { level: 2, name: "Competing consumers" })
   ).toBeVisible();
@@ -88,12 +96,15 @@ test("the recipient can rewind and branch without changing the link", async ({
 
   // In the same tab, as when a link is pasted over the current page.
   await page.goto("/#/service-bus");
+  await morePlayback(page);
   await click(page, "Reset");
   await page.goto(link);
   await expect(eventLog(page)).toHaveCount(4);
 
+  await morePlayback(page);
   await click(page, "Rewind");
   await expect(eventLog(page)).toHaveCount(0);
+  await moreActions(page);
   await click(page, "Add consumer");
   await expect(eventLog(page)).toHaveText([/Consumer 2 was added/]);
   await expect(page).toHaveURL(link);
@@ -108,12 +119,15 @@ test("a Share link reproduces a topic Run, with the Subscriptions the presenter 
   context,
 }) => {
   await openWithFrozenClock(page, "/#/service-bus/topic");
-  await page.getByRole("textbox", { name: "Name" }).fill("audit");
-  await click(page, "Create subscription");
-  await click(page, "Publish");
-  await page.clock.runFor(2500);
+  await (
+    await newSubscription(page, "audit")
+  )
+    .getByRole("button", { name: "Create" })
+    .click();
+  await publish(page);
+  await page.clock.runFor(5000);
   await expect(
-    diagramOf(page).getByRole("img", { name: "audit holds msg-1" })
+    diagramOf(page).getByRole("img", { name: "msg-1 completed by audit" })
   ).toBeVisible();
   const history = await eventLog(page).allTextContents();
   const link = await share(page);
@@ -121,11 +135,12 @@ test("a Share link reproduces a topic Run, with the Subscriptions the presenter 
   const recipient = await context.newPage();
   await openWithFrozenClock(recipient, link);
 
+  await showGuide(recipient);
   await expect(
     recipient.getByRole("heading", { level: 2, name: "Topic sandbox" })
   ).toBeVisible();
   await expect(
-    diagramOf(recipient).getByRole("img", { name: "audit holds msg-1" })
+    diagramOf(recipient).getByRole("img", { name: "msg-1 completed by audit" })
   ).toBeVisible();
   await expect(eventLog(recipient)).toHaveText(history);
 });

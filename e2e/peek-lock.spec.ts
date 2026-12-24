@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { showGuide } from "./helpers";
 
 // Takes over the browser's clock, so simulated time only moves when a test says so.
 async function openLockExpiry(page: Page) {
@@ -28,6 +29,7 @@ test("the lock expiry Scenario has its own link, explanation and Simplification 
   page,
 }) => {
   await page.goto("/#/service-bus");
+  await showGuide(page);
   const explanation = page.getByRole("region", { name: "Explanation" });
   await choose(page, "Lock expiry");
 

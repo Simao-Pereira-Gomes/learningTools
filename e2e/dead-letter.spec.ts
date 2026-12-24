@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { moreActions, showGuide } from "./helpers";
 
 // Takes over the browser's clock, so simulated time only moves when a test says so.
 async function openDeadLetter(page: Page) {
@@ -28,6 +29,7 @@ test("the dead-letter Scenario has its own link, explanation and Simplification 
   page,
 }) => {
   await page.goto("/#/service-bus");
+  await showGuide(page);
   const explanation = page.getByRole("region", { name: "Explanation" });
   await choose(page, "Dead-letter queue");
 
@@ -51,6 +53,7 @@ test("a bad message reaches the dead-letter queue, where it and the reason can b
   await expect(inspector(page)).toContainText("No dead-lettered messages.");
   await inspector(page).getByRole("button", { name: "Close" }).click();
 
+  await moreActions(page);
   await page.getByRole("button", { name: "Send bad message" }).click();
   await page.clock.runFor(4500);
   await expect(
@@ -81,6 +84,7 @@ test("at 1366x768 the diagram and controls still fit with a dead-lettered Messag
 }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await openDeadLetter(page);
+  await moreActions(page);
   await page.getByRole("button", { name: "Send bad message" }).click();
   await page.clock.runFor(10_000);
   await expect(inspect(page)).toHaveAccessibleName(

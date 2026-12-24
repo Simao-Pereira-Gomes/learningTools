@@ -13,7 +13,6 @@
   import { findScenario, sandbox } from "./scenarios";
   import TopicActions from "./topic/Actions.svelte";
   import { describe as describeTopic } from "./topic/describe";
-  import Details from "./topic/Details.svelte";
   import TopicDiagram from "./topic/Diagram.svelte";
   import { topicRulesFor, type Action as TopicAction } from "./topic/rules";
   import { findTopicScenario } from "./topic/scenarios";
@@ -65,12 +64,11 @@
           shared={chosen.shared}
           describe={describeTopic}
         >
-          {#snippet diagram(replay)}
-            <TopicDiagram {replay} />
+          {#snippet diagram(replay, perform)}
+            <TopicDiagram {replay} {perform} />
           {/snippet}
           {#snippet actions(state, perform)}
             <TopicActions {state} {perform} />
-            <Details {state} />
           {/snippet}
         </RunView>
       {:else}

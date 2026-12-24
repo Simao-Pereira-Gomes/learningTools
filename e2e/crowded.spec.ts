@@ -1,5 +1,12 @@
 // What a presenter sees once there is a lot going on.
 import { expect, test, type Page } from "@playwright/test";
+import {
+  inspectMessage,
+  moreActions,
+  newSubscription,
+  publish,
+  showGuide,
+} from "./helpers";
 
 const diagram = (page: Page) => page.getByRole("region", { name: "Diagram" });
 const controls = (page: Page) => page.getByRole("region", { name: "Controls" });
@@ -74,15 +81,17 @@ test("a Subscription shows how many copies it holds beyond those drawn", async (
   page,
 }) => {
   await open(page, "/topic");
-  await times(8, () => click(page, "Publish"));
+  await click(page, "Pause all consumer");
+  await times(8, () => publish(page));
   await page.clock.runFor(2500);
 
   await expect(
     diagram(page).getByRole("img", { name: "all holds msg-1" })
   ).toBeVisible();
   await expect(
-    diagram(page).getByRole("img", { name: "all holds 4 more messages" })
+    diagram(page).getByRole("img", { name: "all holds 5 more messages" })
   ).toBeVisible();
+  expect(await covering(page)).toEqual([]);
 });
 
 // A common laptop screen and a common projector.
@@ -92,6 +101,7 @@ for (const width of [1366, 1024]) {
   }) => {
     await open(page, "/competing-consumers");
     await page.setViewportSize({ width, height: 768 });
+    await moreActions(page);
     await click(page, "Add consumer");
     await times(12, () => click(page, "Send message"));
     await page.clock.runFor(2500);
@@ -135,16 +145,17 @@ test("with four Subscriptions, a Message can be inspected without scrolling", as
   page,
 }) => {
   await open(page, "/filtered-subscriptions");
-  await page
-    .getByRole("group", { name: "Create a subscription" })
-    .getByLabel("Name")
-    .fill("fourth");
-  await click(page, "Create subscription");
-  await click(page, "Publish");
+  await (
+    await newSubscription(page, "fourth")
+  )
+    .getByRole("button", { name: "Create" })
+    .click();
+  await publish(page);
   await page.clock.runFor(2500);
+  await inspectMessage(page, "msg-1");
 
   await expect(
-    page.getByRole("button", { name: "Inspect msg-1" })
+    page.getByRole("dialog", { name: "Message msg-1" })
   ).toBeInViewport({ ratio: 1 });
 });
 
@@ -152,9 +163,9 @@ test("inspecting a Message leaves the diagram on the screen", async ({
   page,
 }) => {
   await open(page, "/filtered-subscriptions");
-  await click(page, "Publish");
+  await publish(page);
   await page.clock.runFor(2500);
-  await click(page, "Inspect msg-1");
+  await inspectMessage(page, "msg-1");
 
   await expect(
     page.getByRole("dialog", { name: "Message msg-1" })
@@ -167,6 +178,7 @@ test("the event log keeps the newest event in view", async ({ page }) => {
   await times(12, () => click(page, "Send message"));
   await page.clock.runFor(1100);
 
+  await showGuide(page);
   await page.getByRole("tab", { name: /Events/ }).click();
   await expect(
     page
@@ -194,20 +206,25 @@ test("a property of the viewer's choosing can be published and filtered on", asy
   page,
 }) => {
   await open(page, "/topic");
-  const create = page.getByRole("group", { name: "Create a subscription" });
-  await create.getByLabel("Name").fill("gold");
-  await create.getByLabel("Filter", { exact: true }).selectOption("SQL");
+  const create = await newSubscription(page, "gold", "Condition");
   await create.getByLabel("SQL expression").fill("tier = 'gold'");
-  await click(page, "Create subscription");
+  await create.getByRole("button", { name: "Create" }).click();
 
-  const publish = page.getByRole("group", { name: "Publish a message" });
-  await click(page, "Add property");
-  await publish.getByLabel("Property name").fill("tier");
-  await publish.getByLabel("Value of tier").fill("gold");
-  await click(page, "Publish");
-  await page.clock.runFor(2500);
+  await click(page, "Write a message");
+  const message = page.getByRole("dialog", { name: "Message" });
+  await message.getByRole("button", { name: "+ Add property" }).click();
+  await message
+    .getByRole("textbox", { name: "Property name" })
+    .nth(2)
+    .fill("tier");
+  await message
+    .getByRole("textbox", { name: "Property value" })
+    .nth(2)
+    .fill("gold");
+  await message.getByRole("button", { name: "Publish", exact: true }).click();
+  await page.clock.runFor(5000);
 
   await expect(
-    diagram(page).getByRole("img", { name: "gold holds msg-1" })
+    diagram(page).getByRole("img", { name: "msg-1 completed by gold" })
   ).toBeVisible();
 });

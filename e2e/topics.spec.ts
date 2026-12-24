@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { inspectMessage, newSubscription, publish, showGuide } from "./helpers";
 
 const diagram = (page: Page) => page.getByRole("region", { name: "Diagram" });
 const controls = (page: Page) => page.getByRole("region", { name: "Controls" });
@@ -20,13 +21,6 @@ async function openWithFrozenClock(page: Page, scenario: string) {
   await page.clock.pauseAt(60_000);
 }
 
-async function publish(page: Page, region: string, total: string) {
-  const form = page.getByRole("group", { name: "Publish a message" });
-  await form.getByLabel("Value of region").fill(region);
-  await form.getByLabel("Value of total").fill(total);
-  await click(page, "Publish");
-}
-
 /** Opens the menu of Sandboxes and Scenarios, and follows one of its links. */
 async function choose(page: Page, name: string) {
   const nav = page.getByRole("navigation");
@@ -38,6 +32,7 @@ test("the Scenario on filtered Subscriptions has its own link, explanation and S
   page,
 }) => {
   await page.goto("/#/service-bus");
+  await showGuide(page);
   await choose(page, "Filtered subscriptions");
 
   await expect(page).toHaveURL(/#\/service-bus\/filtered-subscriptions$/);
@@ -57,10 +52,16 @@ test("the Scenario on filtered Subscriptions has its own link, explanation and S
   ).toBeVisible();
 });
 
+/** Keeps each Subscription's copies where they can be seen. */
+async function pause(page: Page, ...names: string[]) {
+  for (const name of names) await click(page, `Pause ${name} consumer`);
+}
+
 test("each matching Subscription receives its own copy", async ({ page }) => {
   await openWithFrozenClock(page, "filtered-subscriptions");
+  await pause(page, "all-orders", "europe", "big-orders");
 
-  await publish(page, "EU", "50");
+  await publish(page, { region: "EU", total: "50" });
   await shows(page, "msg-1 moving from Producer to Topic");
   await page.clock.runFor(1500);
   await shows(page, "msg-1 moving from Topic to all-orders");
@@ -72,7 +73,7 @@ test("each matching Subscription receives its own copy", async ({ page }) => {
     diagram(page).getByRole("img", { name: "big-orders holds msg-1" })
   ).toHaveCount(0);
 
-  await expect(eventLog(page)).toHaveText([
+  await expect(eventLog(page).filter({ hasNotText: "paused" })).toHaveText([
     /Producer published msg-1/,
     /msg-1 matched all-orders/,
     /msg-1 matched europe/,
@@ -82,26 +83,39 @@ test("each matching Subscription receives its own copy", async ({ page }) => {
   ]);
 });
 
+test("each Consumer takes its own copy, and a paused one lets them gather", async ({
+  page,
+}) => {
+  await openWithFrozenClock(page, "filtered-subscriptions");
+  await pause(page, "europe");
+
+  await publish(page);
+  await page.clock.runFor(6000);
+
+  await shows(page, "msg-1 completed by all-orders");
+  await shows(page, "europe holds msg-1");
+  await click(page, "Resume europe consumer");
+  await page.clock.runFor(4000);
+  await shows(page, "msg-1 completed by europe");
+});
+
 test("a Subscription can be created with a correlation or SQL filter", async ({
   page,
 }) => {
   await openWithFrozenClock(page, "topic");
-  const form = page.getByRole("group", { name: "Create a subscription" });
 
-  await form.getByLabel("Name").fill("uk");
-  await form.getByLabel("Filter", { exact: true }).selectOption("Correlation");
-  await form.getByLabel("Property", { exact: true }).fill("region");
-  await form.getByLabel("Equals").fill("UK");
-  await click(page, "Create subscription");
+  const uk = await newSubscription(page, "uk", "Property equals");
+  await uk.getByLabel("Property", { exact: true }).fill("region");
+  await uk.getByLabel("Equals").fill("UK");
+  await uk.getByRole("button", { name: "Create" }).click();
 
-  await form.getByLabel("Name").fill("large");
-  await form.getByLabel("Filter", { exact: true }).selectOption("SQL");
-  await form.getByLabel("SQL expression").fill("total >");
-  await click(page, "Create subscription");
-  await expect(form.getByRole("alert")).toContainText("Filter not understood");
-  await form.getByLabel("SQL expression").fill("total > 100");
-  await click(page, "Create subscription");
-  await expect(form.getByRole("alert")).toHaveCount(0);
+  const large = await newSubscription(page, "large", "Condition");
+  await large.getByLabel("SQL expression").fill("total >");
+  await large.getByRole("button", { name: "Create" }).click();
+  await expect(large.getByRole("alert")).toContainText("Filter not understood");
+  await large.getByLabel("SQL expression").fill("total > 100");
+  await large.getByRole("button", { name: "Create" }).click();
+  await expect(large).toHaveCount(0);
 
   const list = controls(page)
     .getByRole("list", { name: "Subscriptions" })
@@ -112,8 +126,9 @@ test("a Subscription can be created with a correlation or SQL filter", async ({
     /large.*total > 100/,
   ]);
 
-  await publish(page, "UK", "500");
-  await publish(page, "EU", "5");
+  await pause(page, "all", "uk", "large");
+  await publish(page, { region: "UK", total: "500" });
+  await publish(page, { region: "EU", total: "5" });
   await page.clock.runFor(2500);
   await shows(page, "uk holds msg-1");
   await shows(page, "large holds msg-1");
@@ -125,13 +140,11 @@ test("a Subscription can be created with a correlation or SQL filter", async ({
 
 test("a Message and its properties can be inspected", async ({ page }) => {
   await openWithFrozenClock(page, "filtered-subscriptions");
-  await publish(page, "US", "250");
+  await publish(page, { region: "US", total: "250" });
   await page.clock.runFor(2500);
 
-  await click(page, "Inspect msg-1");
-  const inspector = controls(page).getByRole("region", {
-    name: "Message msg-1",
-  });
+  await inspectMessage(page, "msg-1");
+  const inspector = page.getByRole("dialog", { name: "Message msg-1" });
   const field = (name: string) =>
     inspector.getByRole("term").filter({ hasText: name }).locator("+ dd");
 
@@ -140,7 +153,13 @@ test("a Message and its properties can be inspected", async ({ page }) => {
   await expect(field("SequenceNumber")).toHaveText("1");
   await expect(field("region")).toHaveText('"US"');
   await expect(field("total")).toHaveText("250");
-  await expect(field("Copies held by")).toHaveText("all-orders, big-orders");
+  await expect(inspector.getByRole("listitem")).toHaveText([
+    /✓\s+all-orders/,
+    /✕\s+europe/,
+    /✓\s+big-orders/,
+  ]);
+  await page.keyboard.press("Escape");
+  await expect(inspector).toHaveCount(0);
 });
 
 test("at 1366x768 a presenter can publish without scrolling", async ({
@@ -150,6 +169,7 @@ test("at 1366x768 a presenter can publish without scrolling", async ({
   await page.goto("/#/service-bus/filtered-subscriptions");
 
   await expect(diagram(page)).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "Write a message" }).click();
   await expect(
     page.getByRole("button", { name: "Publish", exact: true })
   ).toBeInViewport({ ratio: 1 });

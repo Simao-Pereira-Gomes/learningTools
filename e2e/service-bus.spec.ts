@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { moreActions, morePlayback, showGuide } from "./helpers";
 
 /** Opens the menu of Sandboxes and Scenarios, and follows one of its links. */
 async function choose(page: Page, name: string) {
@@ -12,6 +13,7 @@ test("the site lists the Visualizers and opens Service Bus", async ({
 }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Azure Service Bus" }).click();
+  await showGuide(page);
 
   await expect(
     page.getByRole("heading", { level: 1, name: "Azure Service Bus" })
@@ -85,6 +87,7 @@ test("Consumers can be added and removed, and share the work", async ({
 }) => {
   await openWithFrozenClock(page);
   const diagram = diagramOf(page);
+  await moreActions(page);
 
   await click(page, "Add consumer");
   await expect(diagram.getByText("Consumer 2")).toBeVisible();
@@ -124,6 +127,7 @@ test("each Scenario has its own link, explanation and Simplification note", asyn
   page,
 }) => {
   await page.goto("/#/service-bus");
+  await showGuide(page);
   const explanation = page.getByRole("region", { name: "Explanation" });
   const opens = async (title: string, path: string, consumers: number) => {
     await expect(page).toHaveURL(new RegExp(`${path}$`));
@@ -192,6 +196,7 @@ test("rewinding and replaying gives the same result", async ({ page }) => {
   await expect(eventLog(page)).toHaveCount(4);
   const first = await eventLog(page).allTextContents();
 
+  await morePlayback(page);
   await click(page, "Rewind");
   await expect(eventLog(page)).toHaveCount(0);
   await page.clock.runFor(5000);
@@ -204,6 +209,7 @@ test("rewinding and replaying gives the same result", async ({ page }) => {
 
 test("the speed can be changed", async ({ page }) => {
   await openWithFrozenClock(page);
+  await morePlayback(page);
   await page
     .getByRole("group", { name: "Speed" })
     .getByRole("button", { name: "4×" })
@@ -218,6 +224,7 @@ test("reset returns to the starting setup", async ({ page }) => {
   await openWithFrozenClock(page);
   await click(page, "Send message");
   await page.clock.runFor(1500);
+  await morePlayback(page);
   await click(page, "Reset");
 
   await expect(eventLog(page)).toHaveCount(0);

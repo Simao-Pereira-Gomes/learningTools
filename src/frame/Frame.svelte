@@ -8,7 +8,7 @@
   import type { LoggedEvent } from "../engine";
   import { Button } from "$lib/components/ui/button";
   import EventLog from "./EventLog.svelte";
-  import { chooseHistory, historyChosen } from "./historyChoice";
+  import { isShown, rememberShown } from "./extras";
   import PlaybackControls from "./PlaybackControls.svelte";
   import ShareButton from "./ShareButton.svelte";
 
@@ -46,11 +46,16 @@
 
   const latest = $derived(playback.current.events.at(-1));
   let tab = $state("guide");
+  let guideShown = $state(isShown("guide"));
 
-  let historyShown = $state(historyChosen());
+  let historyShown = $state(isShown("history"));
   function toggleHistory() {
     historyShown = !historyShown;
-    chooseHistory(historyShown);
+    rememberShown("history", historyShown);
+  }
+  function toggleGuide() {
+    guideShown = !guideShown;
+    rememberShown("guide", guideShown);
   }
 </script>
 
@@ -66,6 +71,40 @@
     </a>
     <h1 class="text-[1.15rem]!">{title}</h1>
     {@render nav()}
+    <Button
+      variant="outline"
+      size="sm"
+      class="mr-12 ml-auto"
+      popovertarget="settings"
+    >
+      Settings
+    </Button>
+    <div
+      id="settings"
+      popover
+      class="fixed top-14 right-4 left-auto m-0 w-72 rounded-xl border bg-card p-3 text-[0.9rem] text-foreground shadow-2xl"
+    >
+      <label class="flex items-center justify-between gap-3 py-1">
+        Guide and events
+        <input
+          type="checkbox"
+          role="switch"
+          checked={guideShown}
+          onchange={toggleGuide}
+        />
+      </label>
+      {#if history}
+        <label class="flex items-center justify-between gap-3 py-1">
+          Message lifelines
+          <input
+            type="checkbox"
+            role="switch"
+            checked={historyShown}
+            onchange={toggleHistory}
+          />
+        </label>
+      {/if}
+    </div>
     {#if playback.differsFromShared}
       <p
         role="alert"
@@ -77,9 +116,7 @@
     {/if}
   </header>
 
-  <div
-    class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_clamp(15rem,24vw,20rem)] gap-3"
-  >
+  <div class="grid min-h-0 flex-1 grid-cols-1 gap-3">
     <div class="flex min-h-0 min-w-0 flex-col gap-2">
       <Card.Root class="min-h-0 flex-1 gap-1 overflow-visible px-3 py-2">
         <!-- The latest event, large enough for the back of the room. The event log says it too. -->
@@ -106,17 +143,6 @@
         >
           <PlaybackControls {playback} />
           <ShareButton {share} />
-          {#if history}
-            <Button
-              variant="outline"
-              class={historyShown ? "border-primary" : ""}
-              aria-pressed={historyShown}
-              title="Show or hide how each message has fared over time"
-              onclick={toggleHistory}
-            >
-              Lifelines
-            </Button>
-          {/if}
           <!-- On rows of their own, under the playback. -->
           <div class="flex basis-full flex-wrap items-stretch gap-2">
             {@render actions()}
@@ -128,7 +154,13 @@
       {/if}
     </div>
 
-    <aside class="min-h-0 text-[0.85rem]">
+    <!-- Over the side of the page, so that the diagram stays where it is. -->
+    <aside
+      class={[
+        "fixed top-14 right-0 bottom-0 z-30 w-[22rem] p-3 text-[0.85rem]",
+        !guideShown && "hidden",
+      ]}
+    >
       <Card.Root class="h-full px-3 py-2">
         <Tabs.Root bind:value={tab} class="flex min-h-0 flex-1 flex-col">
           <Tabs.List class="w-full shrink-0">
@@ -145,7 +177,7 @@
             <EventLog
               events={playback.current.events}
               {describe}
-              shown={tab === "events"}
+              shown={guideShown && tab === "events"}
             />
           </Tabs.Content>
           <Tabs.Content value="notes" class="min-h-0 overflow-y-auto">

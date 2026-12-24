@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { morePlayback } from "./helpers";
 import {
   encodeShare,
   ENGINE_VERSION,
@@ -67,6 +68,7 @@ test("a Run too long for a link is offered as a file, which opens at the shared 
   ).toBeVisible();
 
   // The same file again starts the Run over.
+  await morePlayback(recipient);
   await click(recipient, "Reset");
   await openFile(recipient, "service-bus.run", text);
   await expect(eventLog(recipient)).toHaveText(history);
@@ -110,6 +112,7 @@ test("a link that replays differently warns that it does", async ({ page }) => {
 
   await expect(warning(page)).toBeVisible();
   await expect(eventLog(page).first()).toBeAttached();
+  await morePlayback(page);
   await click(page, "Reset");
   await expect(warning(page)).toHaveCount(0);
 });

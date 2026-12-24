@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { moreActions, showGuide, showLifelines } from "./helpers";
 
 const diagram = (page: Page) => page.getByRole("region", { name: "Diagram" });
 const click = (page: Page, name: string) =>
@@ -23,11 +24,11 @@ test("the lifelines are shown only when asked for, and stay that way", async ({
   await open(page, "/dead-letter");
   const list = page.getByRole("list", { name: "Message lifelines" });
   const rows = list.getByRole("listitem");
-  const toggle = page.getByRole("button", { name: "Lifelines" });
+  await moreActions(page);
   await click(page, "Send bad message");
   await expect(list).toHaveCount(0);
 
-  await toggle.click();
+  await showLifelines(page);
   await page.clock.runFor(10_000);
 
   await expect(rows).toHaveCount(1);
@@ -36,9 +37,20 @@ test("the lifelines are shown only when asked for, and stay that way", async ({
   );
 
   await page.reload();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await toggle.click();
+  await expect(list).toHaveCount(1);
+  await click(page, "Settings");
+  await page.getByRole("switch", { name: "Message lifelines" }).uncheck();
   await expect(list).toHaveCount(0);
+});
+
+test("the guide is out of the way until asked for", async ({ page }) => {
+  await open(page);
+  const guide = page.getByRole("region", { name: "Explanation" });
+  await expect(guide).toHaveCount(0);
+
+  await showGuide(page);
+
+  await expect(guide).toBeVisible();
 });
 
 test("the scenarios can be stepped through in order", async ({ page }) => {
