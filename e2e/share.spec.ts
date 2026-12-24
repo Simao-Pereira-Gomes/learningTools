@@ -81,3 +81,21 @@ test('the recipient can rewind and branch without changing the link', async ({ p
   await expect(eventLog(page)).toHaveCount(4)
   await expect(eventLog(page).filter({ hasText: 'Consumer 2' })).toHaveCount(0)
 })
+
+test('a Share link reproduces a topic Run, with the Subscriptions the presenter created', async ({ page, context }) => {
+  await openWithFrozenClock(page, '/#/service-bus/topic')
+  await page.getByRole('textbox', { name: 'Name' }).fill('audit')
+  await click(page, 'Create subscription')
+  await click(page, 'Publish')
+  await page.clock.runFor(2500)
+  await expect(diagramOf(page).getByRole('img', { name: 'audit holds msg-1' })).toBeVisible()
+  const history = await eventLog(page).allTextContents()
+  const link = await share(page)
+
+  const recipient = await context.newPage()
+  await openWithFrozenClock(recipient, link)
+
+  await expect(recipient.getByRole('heading', { level: 2, name: 'Topic sandbox' })).toBeVisible()
+  await expect(diagramOf(recipient).getByRole('img', { name: 'audit holds msg-1' })).toBeVisible()
+  await expect(eventLog(recipient)).toHaveText(history)
+})

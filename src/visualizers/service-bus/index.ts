@@ -4,6 +4,6 @@ import ServiceBusRoute from './ServiceBusRoute.svelte'
 export default {
   id: 'service-bus',
   title: 'Azure Service Bus',
-  summary: 'Send messages to a queue and watch consumers share the work.',
+  summary: 'Send messages to a queue and watch consumers share the work, or publish to a topic with filtered subscriptions.',
   component: ServiceBusRoute,
 } satisfies VisualizerEntry
