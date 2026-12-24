@@ -9,14 +9,17 @@
     /** Shown in brackets under the name. */
     status?: string
     width?: number
+    height?: number
   }
 
-  let { kind, name, at, status, width = BOX.width }: Props = $props()
+  let { kind, name, at, status, width = BOX.width, height = BOX.height }: Props = $props()
+
+  const top = $derived(at.y - height / 2)
 </script>
 
-<rect x={at.x - width / 2} y={at.y - BOX.height / 2} {width} height={BOX.height} rx="8" />
-<ActorIcon {kind} x={at.x - width / 2 + 6} y={at.y - BOX.height / 2 + 6} />
-<text x={at.x} y={at.y - 16}>
+<rect x={at.x - width / 2} y={top} {width} {height} rx="8" />
+<ActorIcon {kind} x={at.x - width / 2 + 6} y={top + 6} />
+<text x={at.x} y={top + 24}>
   {name}
   {#if status}
     <tspan x={at.x} dy="19">({status})</tspan>

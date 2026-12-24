@@ -31,15 +31,38 @@
 </div>
 
 <style>
+  /* A column for each Consumer, so that four of them stay on screen. */
   .consumers {
     flex-basis: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: 0.5rem;
   }
 
   [role='group'] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.5rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: start;
+    gap: 0.25rem;
+  }
+
+  [role='group'] span {
+    grid-column: 1 / -1;
+  }
+
+  [role='group'] button {
+    padding: 0.25rem;
+  }
+
+  /* A narrow projector: still four columns. */
+  @media (max-width: 1200px) {
+    .consumers {
+      grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    }
+
+    .consumers [role='group'] button {
+      padding: 0.25rem 0;
+      font-size: 16px;
+    }
   }
 </style>

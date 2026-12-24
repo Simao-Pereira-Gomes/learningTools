@@ -22,6 +22,13 @@
     flex: 1 1 100%;
   }
 
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+    gap: 0 2rem;
+    margin: 0 0 0.25rem;
+  }
+
   li {
     overflow-wrap: anywhere;
   }

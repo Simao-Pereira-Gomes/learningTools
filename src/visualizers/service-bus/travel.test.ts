@@ -34,6 +34,24 @@ describe('Messages on their way', () => {
     expect(apart(dots(0, transit('msg-1', 'b'), transit('msg-1', 'c')))).toBe(true)
   })
 
+  test('every destination keeps its own count when many set off together', () => {
+    const routes = ['b', 'c', 'd', 'e']
+    const spread = { ...scene, position: (id: string) => (id === 'a' ? { x: 100, y: 210 } : { x: 500, y: 84 * (routes.indexOf(id) + 1) }) }
+    const all = travellingDots(
+      Array.from({ length: 8 }, (_, i) => routes.map((to) => transit(`msg-${i + 1}`, to))).flat(),
+      0,
+      spread,
+    )
+
+    for (const to of routes) {
+      const counted = all
+        .filter((dot) => dot.label.endsWith(`to ${to.toUpperCase()}`))
+        .reduce((total, dot) => total + (dot.text.startsWith('+') ? Number(dot.text) : 1), 0)
+      expect(counted).toBe(8)
+    }
+    expect(apart(all)).toBe(true)
+  })
+
   test('too many to draw are counted on the last dot', () => {
     const all = dots(500, ...Array.from({ length: 10 }, (_, i) => transit(`msg-${i + 1}`)))
 

@@ -21,37 +21,56 @@ export interface Dot extends Point {
   label: string
 }
 
-/** A point on the side of a box that faces `other`, a little way towards it. */
+/** A point on the side of a box that faces `other`, part of the way towards it. */
 function side(at: Point, halfWidth: number, other: Point): Point {
-  return { x: at.x + Math.sign(other.x - at.x) * halfWidth, y: at.y + (other.y - at.y) * 0.3 }
+  // Enough that the dots of neighbouring destinations are apart from the start.
+  return { x: at.x + Math.sign(other.x - at.x) * halfWidth, y: at.y + (other.y - at.y) * 0.4 }
 }
 
 /** Where to draw the Messages in flight at `moment`, none on top of another. */
 export function travellingDots(inFlight: Transit[], moment: number, scene: Scene): Dot[] {
   const dots: Dot[] = []
-  /** The dot standing for those that found no free lane, by route. */
-  const rest = new Map<string, { dot: Dot; count: number }>()
+  const isFree = (x: number, y: number) => dots.every((dot) => Math.hypot(dot.x - x, dot.y - y) >= DOT_SPACING - 2)
 
-  for (const { message, from, to, sentAt, arrivesAt } of inFlight) {
+  const placed = inFlight.map(({ message, from, to, sentAt, arrivesAt }) => {
     const start = side(scene.position(from), scene.halfWidth(from), scene.position(to))
     const end = side(scene.position(to), scene.halfWidth(to), scene.position(from))
     const done = (moment - sentAt) / (arrivesAt - sentAt)
-    const x = start.x + (end.x - start.x) * done
-    const y = start.y + (end.y - start.y) * done
-    const route = `moving from ${scene.actorName(from)} to ${scene.actorName(to)}`
-    const free = LANES.map((lane) => y + lane * DOT_SPACING).find((at) =>
-      dots.every((dot) => Math.hypot(dot.x - x, dot.y - at) >= DOT_SPACING - 2),
-    )
-    if (free !== undefined) {
-      dots.push({ key: `${message.id} ${to}`, x, y: free, text: message.id, label: `${message.id} ${route}` })
-      continue
+    return {
+      route: `${from} ${to}`,
+      description: `moving from ${scene.actorName(from)} to ${scene.actorName(to)}`,
+      message,
+      x: start.x + (end.x - start.x) * done,
+      y: start.y + (end.y - start.y) * done,
     }
-    const key = `${from} ${to}`
-    // The last dot drawn gives up its place to the count, which then includes it.
-    const group = rest.get(key) ?? { dot: dots.at(-1)!, count: 1 }
-    rest.set(key, group)
-    group.count++
-    Object.assign(group.dot, { key: `more ${key}`, text: `+${group.count}`, label: `${group.count} more messages ${route}` })
+  })
+
+  /** The dot last drawn for each route, and how many Messages it stands for. */
+  const last = new Map<string, { dot: Dot; count: number }>()
+  const draw = ({ route, description, message, x }: (typeof placed)[number], y: number) => {
+    const dot = { key: `${message.id} ${route}`, x, y, text: message.id, label: `${message.id} ${description}` }
+    dots.push(dot)
+    last.set(route, { dot, count: 1 })
+  }
+
+  // First a dot for every route, so that none is crowded out by the others.
+  const others = placed.filter((one) => {
+    if (last.has(one.route) || !isFree(one.x, one.y)) return true
+    draw(one, one.y)
+    return false
+  })
+  for (const one of others) {
+    const free = LANES.map((lane) => one.y + lane * DOT_SPACING).find((y) => isFree(one.x, y))
+    const group = last.get(one.route)
+    if (free !== undefined) draw(one, free)
+    // With no dot of its own route to count it, it has to cover another.
+    else if (!group) draw(one, one.y)
+    else {
+      // The last dot of the route gives up its place to the count, which includes it.
+      group.count++
+      const { dot, count } = group
+      Object.assign(dot, { key: `more ${one.route}`, text: `+${count}`, label: `${count} more messages ${one.description}` })
+    }
   }
   return dots
 }

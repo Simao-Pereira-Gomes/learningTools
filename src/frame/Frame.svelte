@@ -51,6 +51,8 @@
 
 <style>
   main {
+    /* What a diagram may take and still leave the controls on screen. */
+    --diagram-height: max(20rem, min(62vh, 100vh - 21rem));
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(16rem, 28vw, 22rem);
     gap: 1rem;
@@ -59,13 +61,18 @@
 
   header {
     grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 1rem;
   }
 
   h1 {
-    margin: 0.25rem 0 0;
+    margin: 0;
   }
 
   [role='alert'] {
+    flex-basis: 100%;
     margin: 0.5rem 0 0;
     padding: 0.5rem 1rem;
     border: 2px solid var(--accent);
@@ -90,5 +97,12 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
+  }
+
+  /* A narrow projector: tighter buttons, for one row fewer. */
+  @media (max-width: 1200px) {
+    .controls :global(button) {
+      padding-inline: 0.6rem;
+    }
   }
 </style>

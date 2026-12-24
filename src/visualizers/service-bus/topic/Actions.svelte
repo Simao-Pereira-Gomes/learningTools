@@ -6,7 +6,8 @@
   let { state: current, perform }: { state: State; perform: (action: Action) => void } = $props()
 
   let subject = $state('order')
-  let properties = $state([
+  // The first two are what the Scenario's filters read. The viewer names any others.
+  let properties = $state<{ name: string; value: string; added?: boolean }[]>([
     { name: 'region', value: 'EU' },
     { name: 'total', value: '50' },
   ])
@@ -18,6 +19,10 @@
   let matchValue = $state('')
   let expression = $state('')
   let error = $state<string>()
+
+  function addProperty() {
+    properties.push({ name: '', value: '', added: true })
+  }
 
   function publish(event: SubmitEvent) {
     event.preventDefault()
@@ -51,11 +56,15 @@
 <form onsubmit={publish}>
   <fieldset>
     <legend>Publish a message</legend>
-    <label>Subject <input bind:value={subject} required /></label>
+    <label>Subject <input bind:value={subject} size="8" required /></label>
     {#each properties as property, index (index)}
-      <label>Value of {property.name} <input bind:value={property.value} size="8" /></label>
+      {#if property.added}
+        <label>Property name <input bind:value={property.name} size="8" /></label>
+      {/if}
+      <label>Value of {property.name} <input bind:value={property.value} size="6" /></label>
     {/each}
     <button>Publish</button>
+    <button type="button" onclick={addProperty}>Add property</button>
   </fieldset>
 </form>
 
@@ -86,8 +95,15 @@
 </form>
 
 <style>
+  /* Side by side where there is room. */
   form {
-    flex: 1 1 100%;
+    flex: 1 1 24rem;
+  }
+
+  fieldset {
+    height: 100%;
+    box-sizing: border-box;
+    margin: 0;
   }
 
   fieldset {

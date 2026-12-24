@@ -4,6 +4,8 @@ import { PRODUCER, QUEUE } from './rules'
 export const WIDTH = 720
 export const HEIGHT = 420
 export const BOX = { width: 160, height: 80 }
+/** A Queue is larger, to hold rows of waiting Messages. */
+export const QUEUE_BOX = { width: 176, height: 120 }
 
 /** The dead-letter queue sits above its Queue. */
 export const DEAD_LETTER_AT = { x: WIDTH / 2, y: 60 }
