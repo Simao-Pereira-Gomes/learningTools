@@ -17,23 +17,36 @@ test("the headline says what just happened", async ({ page }) => {
   await expect(page.getByTestId("headline")).toHaveText("Producer sent msg-1");
 });
 
-test("the lifelines panel opens to show each Message over time", async ({
+test("the lifelines are shown only when asked for, and stay that way", async ({
   page,
 }) => {
   await open(page, "/dead-letter");
-  const rows = page
-    .getByRole("list", { name: "Message lifelines" })
-    .getByRole("listitem");
+  const list = page.getByRole("list", { name: "Message lifelines" });
+  const rows = list.getByRole("listitem");
+  const toggle = page.getByRole("button", { name: "Lifelines" });
   await click(page, "Send bad message");
-  await expect(rows).toHaveCount(0);
+  await expect(list).toHaveCount(0);
 
-  await page.getByText("Message lifelines").click();
+  await toggle.click();
   await page.clock.runFor(10_000);
 
   await expect(rows).toHaveCount(1);
   await expect(rows).toHaveAccessibleName(
     "msg-1: sending, waiting, Consumer 1, waiting, Consumer 1, waiting, Consumer 1, dead-lettered"
   );
+
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await toggle.click();
+  await expect(list).toHaveCount(0);
+});
+
+test("the scenarios can be stepped through in order", async ({ page }) => {
+  await open(page);
+
+  await click(page, "Next scenario");
+
+  await expect(page).toHaveURL(/#\/service-bus\/send-and-receive$/);
 });
 
 test("a completed Message stays on the diagram as completed", async ({

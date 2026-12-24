@@ -27,14 +27,18 @@ async function publish(page: Page, region: string, total: string) {
   await click(page, "Publish");
 }
 
+/** Opens the menu of Sandboxes and Scenarios, and follows one of its links. */
+async function choose(page: Page, name: string) {
+  const nav = page.getByRole("navigation");
+  await nav.getByRole("button", { name: /^(Queue|Topic):/ }).click();
+  await nav.getByRole("link", { name, exact: true }).click();
+}
+
 test("the Scenario on filtered Subscriptions has its own link, explanation and Simplification note", async ({
   page,
 }) => {
   await page.goto("/#/service-bus");
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: "Filtered subscriptions" })
-    .click();
+  await choose(page, "Filtered subscriptions");
 
   await expect(page).toHaveURL(/#\/service-bus\/filtered-subscriptions$/);
   await expect(explanation(page).getByRole("heading", { level: 2 })).toHaveText(
@@ -49,7 +53,7 @@ test("the Scenario on filtered Subscriptions has its own link, explanation and S
     controls(page).getByRole("list", { name: "Subscriptions" })
   ).toContainText("europe");
   await expect(
-    page.getByRole("navigation").getByRole("link", { name: "Topic sandbox" })
+    page.getByRole("navigation").getByRole("button", { name: /^Topic:/ })
   ).toBeVisible();
 });
 

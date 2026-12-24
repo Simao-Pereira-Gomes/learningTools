@@ -6,7 +6,9 @@
   import { prefersReducedMotion } from "svelte/motion";
   import { fly } from "svelte/transition";
   import type { LoggedEvent } from "../engine";
+  import { Button } from "$lib/components/ui/button";
   import EventLog from "./EventLog.svelte";
+  import { chooseHistory, historyChosen } from "./historyChoice";
   import PlaybackControls from "./PlaybackControls.svelte";
   import ShareButton from "./ShareButton.svelte";
 
@@ -25,7 +27,7 @@
     actions: Snippet;
     explanation: Snippet;
     notes: Snippet;
-    /** What has happened over time, shown under the diagram. */
+    /** What has happened over time, which the viewer can show under the diagram. */
     history?: Snippet;
   }
 
@@ -44,6 +46,12 @@
 
   const latest = $derived(playback.current.events.at(-1));
   let tab = $state("guide");
+
+  let historyShown = $state(historyChosen());
+  function toggleHistory() {
+    historyShown = !historyShown;
+    chooseHistory(historyShown);
+  }
 </script>
 
 <main class="flex h-dvh min-h-[36rem] flex-col gap-3 px-4 py-3">
@@ -98,13 +106,26 @@
         >
           <PlaybackControls {playback} />
           <ShareButton {share} />
+          {#if history}
+            <Button
+              variant="outline"
+              class={historyShown ? "border-primary" : ""}
+              aria-pressed={historyShown}
+              title="Show or hide how each message has fared over time"
+              onclick={toggleHistory}
+            >
+              Lifelines
+            </Button>
+          {/if}
           <!-- On rows of their own, under the playback. -->
           <div class="flex basis-full flex-wrap items-stretch gap-2">
             {@render actions()}
           </div>
         </section>
       </Card.Root>
-      {@render history?.()}
+      {#if historyShown}
+        {@render history?.()}
+      {/if}
     </div>
 
     <aside class="min-h-0 text-[0.85rem]">

@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
+/** Opens the menu of Sandboxes and Scenarios, and follows one of its links. */
+async function choose(page: Page, name: string) {
+  const nav = page.getByRole("navigation");
+  await nav.getByRole("button", { name: /^(Queue|Topic):/ }).click();
+  await nav.getByRole("link", { name, exact: true }).click();
+}
+
 test("the site lists the Visualizers and opens Service Bus", async ({
   page,
 }) => {
@@ -132,15 +139,9 @@ test("each Scenario has its own link, explanation and Simplification note", asyn
     );
   };
 
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: "Competing consumers" })
-    .click();
+  await choose(page, "Competing consumers");
   await opens("Competing consumers", "#/service-bus/competing-consumers", 3);
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: "Send and receive" })
-    .click();
+  await choose(page, "Send and receive");
   await opens(
     "Sending and receiving through a queue",
     "#/service-bus/send-and-receive",
@@ -160,7 +161,7 @@ test("changing Scenario starts a new Run", async ({ page }) => {
   await click(page, "Send message");
   await expect(eventLog(page)).toHaveCount(1);
 
-  await page.getByRole("link", { name: "Competing consumers" }).click();
+  await choose(page, "Competing consumers");
   await expect(eventLog(page)).toHaveCount(0);
 });
 

@@ -17,15 +17,19 @@ const inspect = (page: Page) =>
 const inspector = (page: Page) =>
   page.getByRole("dialog", { name: "Dead-letter queue" });
 
+/** Opens the menu of Sandboxes and Scenarios, and follows one of its links. */
+async function choose(page: Page, name: string) {
+  const nav = page.getByRole("navigation");
+  await nav.getByRole("button", { name: /^(Queue|Topic):/ }).click();
+  await nav.getByRole("link", { name, exact: true }).click();
+}
+
 test("the dead-letter Scenario has its own link, explanation and Simplification note", async ({
   page,
 }) => {
   await page.goto("/#/service-bus");
   const explanation = page.getByRole("region", { name: "Explanation" });
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: "Dead-letter queue" })
-    .click();
+  await choose(page, "Dead-letter queue");
 
   await expect(page).toHaveURL(/#\/service-bus\/dead-letter$/);
   await expect(
