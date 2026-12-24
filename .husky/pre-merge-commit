@@ -1,0 +1,2 @@
+# git merge skips pre-commit, so apply the branch rules to merge commits.
+sh .husky/check-branch.sh
