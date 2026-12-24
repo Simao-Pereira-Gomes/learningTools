@@ -5,6 +5,9 @@ export const WIDTH = 720
 export const HEIGHT = 420
 export const BOX = { width: 160, height: 80 }
 
+/** The dead-letter queue sits above its Queue. */
+export const DEAD_LETTER_AT = { x: WIDTH / 2, y: 60 }
+
 export interface Point {
   x: number
   y: number

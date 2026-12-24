@@ -1,6 +1,6 @@
 <script lang="ts">
   import { actorName } from './names'
-  import { MAX_CONSUMERS, type Action, type State } from './rules'
+  import { BAD_BODY, MAX_CONSUMERS, type Action, type State } from './rules'
 
   let { state, perform }: { state: State; perform: (action: Action) => void } = $props()
 
@@ -8,6 +8,7 @@
 </script>
 
 <button onclick={() => perform({ type: 'send', body: 'New order' })}>Send message</button>
+<button onclick={() => perform({ type: 'send', body: BAD_BODY })}>Send bad message</button>
 <button disabled={state.consumers.length >= MAX_CONSUMERS} onclick={() => perform({ type: 'addConsumer' })}>
   Add consumer
 </button>
