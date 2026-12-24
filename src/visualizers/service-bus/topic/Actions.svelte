@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Filter, Properties } from './filters'
   import { MAX_NAME_LENGTH, MAX_SUBSCRIPTIONS, refusal, type Action, type State } from './rules'
-  import { typed } from './values'
+  import { parseValue } from './values'
 
   let { state: current, perform }: { state: State; perform: (action: Action) => void } = $props()
 
@@ -22,7 +22,7 @@
   function publish(event: SubmitEvent) {
     event.preventDefault()
     const sent: Properties = Object.fromEntries(
-      properties.filter((p) => p.name && p.value !== '').map((p) => [p.name, typed(p.value)]),
+      properties.filter((p) => p.name && p.value !== '').map((p) => [p.name, parseValue(p.value)]),
     )
     perform({ type: 'publish', subject, properties: sent })
   }
@@ -33,7 +33,7 @@
     return {
       type: 'correlation',
       ...(matchSubject && { subject: matchSubject }),
-      ...(matchName && { properties: { [matchName]: typed(matchValue) } }),
+      ...(matchName && { properties: { [matchName]: parseValue(matchValue) } }),
     }
   }
 

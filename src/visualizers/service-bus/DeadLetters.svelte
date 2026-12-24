@@ -1,6 +1,6 @@
 <!-- Looks at the dead-letter queue without taking anything from it. Neither part takes room in the layout. -->
 <script lang="ts">
-  import type { DeadLetter } from '../../blocks/queue'
+  import type { DeadLetter } from './queue'
 
   let { messages }: { messages: DeadLetter[] } = $props()
 </script>

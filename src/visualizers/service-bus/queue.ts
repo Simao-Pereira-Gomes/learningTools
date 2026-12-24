@@ -1,4 +1,4 @@
-import type { ActorId, Message, Moment } from '../engine'
+import type { ActorId, Message, Moment } from '../../engine'
 
 export interface QueuedMessage extends Message {
   /** How many times it has been handed to a Consumer. */

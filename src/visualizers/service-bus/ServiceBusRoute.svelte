@@ -1,14 +1,21 @@
-<!-- Picks the Scenario named by the URL, or by the Share link in it. Each one is a Run of its own. -->
+<!-- Picks the Sandbox or Scenario named by the URL, or by the Share link in it. Each one is a Run of its own. -->
 <script lang="ts">
   import type { SharedRun } from '../../engine'
   import DamagedShare from '../../frame/DamagedShare.svelte'
   import { sharedRunInUrl } from '../../frame/shareLink'
-  import type { Action } from './rules'
+  import Actions from './Actions.svelte'
+  import { describe } from './describe'
+  import Diagram from './Diagram.svelte'
+  import { hrefFor, SERVICE_BUS } from './id'
+  import { rulesFor, type Action } from './rules'
+  import RunView from './RunView.svelte'
   import { findScenario, sandbox } from './scenarios'
-  import ServiceBus from './ServiceBus.svelte'
-  import type { Action as TopicAction } from './topic/rules'
+  import TopicActions from './topic/Actions.svelte'
+  import { describe as describeTopic } from './topic/describe'
+  import Details from './topic/Details.svelte'
+  import TopicDiagram from './topic/Diagram.svelte'
+  import { topicRulesFor, type Action as TopicAction } from './topic/rules'
   import { findTopicScenario } from './topic/scenarios'
-  import Topic from './topic/Topic.svelte'
 
   const fromUrl = () => ({
     // The segment after `#/service-bus/`.
@@ -27,7 +34,7 @@
 
   /** A link can be readable yet name something this site does not have. */
   function opens({ visualizer, scenario }: SharedRun<unknown>) {
-    return visualizer === 'service-bus' && [sandbox, findScenario(scenario), findTopicScenario(scenario)].some((s) => s?.id === scenario)
+    return visualizer === SERVICE_BUS && (findScenario(scenario) ?? findTopicScenario(scenario)) !== undefined
   }
 
   let page = $state.raw(fromUrl())
@@ -38,13 +45,33 @@
 {#key page}
   {#await page.shared then shared}
     {#if shared === 'damaged' || (shared && !opens(shared))}
-      <DamagedShare what="link" freshHref="#/service-bus" />
+      <DamagedShare what="link" freshHref={hrefFor('')} />
     {:else}
       {const chosen = $derived(choose(page.id, shared))}
       {#if chosen.topic}
-        <Topic scenario={chosen.topic} shared={chosen.shared} />
+        <RunView
+          scenario={chosen.topic}
+          rules={topicRulesFor(chosen.topic.setup)}
+          shared={chosen.shared}
+          describe={describeTopic}
+        >
+          {#snippet diagram(replay)}
+            <TopicDiagram {replay} />
+          {/snippet}
+          {#snippet actions(state, perform)}
+            <TopicActions {state} {perform} />
+            <Details {state} />
+          {/snippet}
+        </RunView>
       {:else}
-        <ServiceBus scenario={chosen.queue} shared={chosen.shared} />
+        <RunView scenario={chosen.queue} rules={rulesFor(chosen.queue.setup)} shared={chosen.shared} {describe}>
+          {#snippet diagram(replay)}
+            <Diagram {replay} />
+          {/snippet}
+          {#snippet actions(state, perform)}
+            <Actions {state} {perform} />
+          {/snippet}
+        </RunView>
       {/if}
     {/if}
   {/await}

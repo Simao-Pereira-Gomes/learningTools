@@ -1,29 +1,9 @@
-import { MAX_DELIVERY_COUNT, type Setup } from './rules'
-
-export interface Term {
-  /** What Service Bus calls it. */
-  term: string
-  /** The idea it is an example of, in any tool. */
-  concept: string
-}
-
-export interface Scenario<Start = Setup> {
-  /** The URL path: `#/service-bus/<id>`. Share links depend on it, so never rename one. */
-  id: string
-  /** Short, for the list of links. */
-  name: string
-  title: string
-  setup: Start
-  explanation: string
-  /** Things for the viewer to do. */
-  steps: string[]
-  terms: Term[]
-  simplification: string
-}
+import type { Guide, Scenario, Term } from './guide'
+import { MAX_DELIVERY_COUNT, type QueueSetup } from './rules'
 
 const QUEUE: Term = { term: 'Queue', concept: 'point-to-point channel' }
 const PRODUCER: Term = { term: 'Producer', concept: 'message sender' }
-const CONSUMER: Term = { term: 'Consumer', concept: 'message receiver' }
+const CONSUMER: Term = { term: 'Consumer', concept: 'message handler' }
 
 const DELIVERY =
   'Consumers use peek-lock mode only, not receive-and-delete. The lock lasts 8 seconds (in Service Bus the default ' +
@@ -47,8 +27,8 @@ const DEAD_LETTER =
   'Service Bus you receive from it and complete what you have dealt with. Consumers cannot dead-letter a message ' +
   'themselves, and the other reasons for dead-lettering are not shown.'
 
-/** The mode with no guidance: not a Scenario to the viewer, but shaped like one. */
-export const sandbox: Scenario = {
+/** The mode with no guidance. */
+export const sandbox: Guide<QueueSetup> = {
   id: '',
   name: 'Sandbox',
   title: 'Sandbox',
@@ -59,7 +39,7 @@ export const sandbox: Scenario = {
   simplification: `${DELIVERY} ${SHARING} ${CRASH} ${DEAD_LETTER}`,
 }
 
-export const scenarios: Scenario[] = [
+export const scenarios: Scenario<QueueSetup>[] = [
   {
     id: 'send-and-receive',
     name: 'Send and receive',
@@ -88,7 +68,7 @@ export const scenarios: Scenario[] = [
       'Pause, send six messages, then play.',
       'Remove a consumer and send six again: the queue takes longer to clear.',
     ],
-    terms: [QUEUE, { term: 'Competing consumers', concept: 'load levelling across parallel workers' }],
+    terms: [QUEUE, { term: 'Competing consumers', concept: 'load levelling across parallel consumers' }],
     simplification:
       `${DELIVERY} ${SHARING} ${CRASH} A message can be delivered again if it is abandoned or its lock expires. ` +
       'Unless slowed down, every consumer is equally fast; in reality a later message can finish first.',
@@ -139,6 +119,9 @@ export const scenarios: Scenario[] = [
   },
 ]
 
-export function findScenario(id: string): Scenario | undefined {
-  return scenarios.find((scenario) => scenario.id === id)
+export const queuePages = [sandbox, ...scenarios]
+
+/** The Sandbox or Scenario with this path. */
+export function findScenario(id: string | undefined): Guide<QueueSetup> | undefined {
+  return queuePages.find((page) => page.id === id)
 }

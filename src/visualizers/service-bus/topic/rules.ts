@@ -1,10 +1,12 @@
-import { createQueue, enqueue, type Queue } from '../../../blocks/queue'
+import { createQueue, enqueue, type Queue } from '../queue'
 import type { Moment, Rules } from '../../../engine'
 import { PRODUCER } from '../rules'
 import { matches, type Filter, type Filterable, type Properties } from './filters'
 import { parseSql } from './sql'
 
 export const TOPIC = 'topic'
+const SUBSCRIPTION_PREFIX = 'subscription:'
+export const subscriptionName = (id: string) => id.replace(SUBSCRIPTION_PREFIX, '')
 const TRAVEL_MS = 1000
 /** So they fit on screen. Service Bus allows 2,000. */
 export const MAX_SUBSCRIPTIONS = 4
@@ -43,7 +45,7 @@ export interface TopicSetup {
 }
 
 function createSubscription(name: string, filter: Filter): Subscription {
-  const id = `subscription:${name}`
+  const id = `${SUBSCRIPTION_PREFIX}${name}`
   return { id, name, filter, queue: createQueue(id) }
 }
 
