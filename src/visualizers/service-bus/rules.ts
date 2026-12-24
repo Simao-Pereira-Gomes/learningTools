@@ -1,5 +1,5 @@
 import { createConsumer, dispatch, release, type Consumer } from '../../blocks/consumer'
-import { createQueue, enqueue, putBack, takeLock, type Queue, type QueuedMessage } from '../../blocks/queue'
+import { createQueue, deadLetter, enqueue, putBack, takeLock, type Queue, type QueuedMessage } from '../../blocks/queue'
 import type { Rules, Sim } from '../../engine'
 
 export const PRODUCER = 'producer'
@@ -11,6 +11,10 @@ const SLOW_PROCESSING_MS = 12_000
 /** Far shorter than the real default of one minute, to be watchable. */
 export const LOCK_MS = 8000
 export const MAX_CONSUMERS = 4
+/** Lower than the real default of 10, to be watchable. */
+export const MAX_DELIVERY_COUNT = 3
+/** A Message with this body is one no Consumer can process. */
+export const BAD_BODY = 'Unreadable order'
 
 export type Action =
   | { type: 'send'; body: string }
@@ -23,6 +27,7 @@ export type Action =
   | { type: 'speedUp'; consumerId: string }
 
 export type Task = { type: 'processed' | 'leave'; consumerId: string } | { type: 'lockExpired'; token: string }
+  | { type: 'deadLetter'; message: QueuedMessage }
 
 export interface State {
   queue: Queue
@@ -54,20 +59,25 @@ function finish(state: State, consumer: Consumer, sim: Sim<Task>) {
   deliver(state, sim)
 }
 
-/** A Message that was abandoned, or whose lock expired, is available again. */
-function makeAvailable(state: State, message: QueuedMessage) {
-  putBack(state.queue, message)
+/**
+ * A Message that was abandoned, or whose lock expired, is available again,
+ * unless that was its last delivery.
+ */
+function makeAvailable(state: State, message: QueuedMessage, sim: Sim<Task>) {
+  if (message.deliveryCount < MAX_DELIVERY_COUNT) return putBack(state.queue, message)
+  // A task of its own, so that a viewer can step to it.
+  sim.after(0, { type: 'deadLetter', message })
 }
 
 /**
  * The Consumer completes or abandons its Message. Either fails once the lock has
  * gone. `processed` in the event log means processed and completed.
  */
-function settle(state: State, consumer: Consumer, how: 'processed' | 'abandoned', sim: Sim<Task>) {
+function settle(state: State, consumer: Consumer, how: 'processed' | 'abandoned' | 'failed', sim: Sim<Task>) {
   const messageId = consumer.message!.id
   const message = takeLock(state.queue, consumer.lockToken!)
   sim.record({ kind: message ? how : 'lockLost', actorId: consumer.id, messageId })
-  if (message && how === 'abandoned') makeAvailable(state, message)
+  if (message && how !== 'processed') makeAvailable(state, message, sim)
   finish(state, consumer, sim)
 }
 
@@ -152,8 +162,15 @@ const behaviour: Omit<Rules<State, Action, Task>, 'setup'> = {
       const message = takeLock(state.queue, task.token)
       if (!message) return
       sim.record({ kind: 'lockExpired', actorId: state.queue.id, messageId: message.id })
-      makeAvailable(state, message)
+      makeAvailable(state, message, sim)
       deliver(state, sim)
+      return
+    }
+    if (task.type === 'deadLetter') {
+      const { message } = task
+      const description = `Delivered ${message.deliveryCount} times without being completed.`
+      deadLetter(state.queue, message, 'MaxDeliveryCountExceeded', description)
+      sim.record({ kind: 'deadLettered', actorId: state.queue.id, messageId: message.id })
       return
     }
     const consumer = state.consumers.find((c) => c.id === task.consumerId)
@@ -163,7 +180,8 @@ const behaviour: Omit<Rules<State, Action, Task>, 'setup'> = {
       return
     }
     // Out of date if the Consumer has since settled that Message, changed speed or left.
-    if (consumer?.finishesAt === sim.now) settle(state, consumer, 'processed', sim)
+    if (consumer?.finishesAt !== sim.now) return
+    settle(state, consumer, consumer.message!.body === BAD_BODY ? 'failed' : 'processed', sim)
   },
 }
 

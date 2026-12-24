@@ -1,4 +1,4 @@
-import type { Setup } from './rules'
+import { MAX_DELIVERY_COUNT, type Setup } from './rules'
 
 export interface Term {
   /** What Service Bus calls it. */
@@ -27,7 +27,8 @@ const CONSUMER: Term = { term: 'Consumer', concept: 'message receiver' }
 
 const DELIVERY =
   'Consumers use peek-lock mode only, not receive-and-delete. The lock lasts 8 seconds (in Service Bus the default ' +
-  'is 1 minute and the most is 5) and is never renewed. Travel and processing times are made up, to be slow enough to watch.'
+  'is 1 minute and the most is 5) and is never renewed. Travel and processing times are made up, to be slow enough to watch. ' +
+  `A message is dead-lettered after ${MAX_DELIVERY_COUNT} deliveries (in Service Bus the default is 10).`
 
 // The documentation disagrees with itself about the delivery count after a crash.
 const CRASH =
@@ -39,16 +40,23 @@ const SHARING =
   'Service Bus does not promise which waiting consumer gets the next message; here it is the one that has been idle longest. ' +
   'A removed consumer finishes its message first. There can be at most four consumers.'
 
+// The documentation does not say when the move happens, or give the exact description text.
+const DEAD_LETTER =
+  'A message is moved as soon as its last lock ends, and the error description is worded by this site. A bad message ' +
+  'is one the consumer fails to process and abandons at once. The dead-letter queue can only be looked at here: in ' +
+  'Service Bus you receive from it and complete what you have dealt with. Consumers cannot dead-letter a message ' +
+  'themselves, and the other reasons for dead-lettering are not shown.'
+
 /** The mode with no guidance: not a Scenario to the viewer, but shaped like one. */
 export const sandbox: Scenario = {
   id: '',
   name: 'Sandbox',
   title: 'Sandbox',
   setup: { consumers: 1 },
-  explanation: 'Send messages, add or remove consumers, and make them complete, abandon, slow down or crash.',
+  explanation: 'Send good or bad messages, add or remove consumers, and make them complete, abandon, slow down or crash.',
   steps: [],
   terms: [PRODUCER, QUEUE, CONSUMER],
-  simplification: `${DELIVERY} ${SHARING} ${CRASH}`,
+  simplification: `${DELIVERY} ${SHARING} ${CRASH} ${DEAD_LETTER}`,
 }
 
 export const scenarios: Scenario[] = [
@@ -107,6 +115,27 @@ export const scenarios: Scenario[] = [
       { term: 'Delivery count', concept: 'retry counter' },
     ],
     simplification: `${CRASH} ${DELIVERY} ${SHARING}`,
+  },
+  {
+    id: 'dead-letter',
+    name: 'Dead-letter queue',
+    title: 'A bad message and the dead-letter queue',
+    setup: { consumers: 1 },
+    explanation:
+      'Some messages can never be processed. Each failed attempt puts the message back and raises its delivery count. ' +
+      'Past the maximum delivery count the queue moves it to its dead-letter queue, with the reason, so that it stops ' +
+      'holding up other work. It stays there until someone deals with it.',
+    steps: [
+      'Send a bad message and watch its delivery count rise.',
+      'Inspect the dead-letter queue and read the reason.',
+      'Send a good message, and abandon it every time the consumer receives it.',
+    ],
+    terms: [
+      { term: 'Dead-letter queue', concept: 'holding area for messages that cannot be processed' },
+      { term: 'Max delivery count', concept: 'retry limit' },
+      { term: 'Dead-letter reason', concept: 'failure details kept with the message' },
+    ],
+    simplification: `${DEAD_LETTER} ${DELIVERY} ${CRASH}`,
   },
 ]
 
