@@ -2,8 +2,8 @@ import type { ActorId } from '../../engine'
 import { PRODUCER } from './rules'
 
 export const WIDTH = 720
-export const HEIGHT = 300
-export const BOX = { width: 160, height: 90 }
+export const HEIGHT = 420
+export const BOX = { width: 160, height: 80 }
 
 export interface Point {
   x: number

@@ -1,14 +1,53 @@
-<script lang="ts"></script>
+<script lang="ts">
+  import { sandbox, scenarios, type Scenario } from './scenarios'
 
-<h2>Sending and receiving through a queue</h2>
-<p>
-  A producer sends a message to a <strong>queue</strong>. The queue holds it until a consumer takes it.
-  Messages are received first in, first out, and each one goes to only
-  one consumer.
-</p>
+  let { scenario }: { scenario: Scenario } = $props()
+</script>
+
+<nav aria-label="Scenarios">
+  {#each [sandbox, ...scenarios] as { id, name } (id)}
+    <a href="#/service-bus{id && `/${id}`}" aria-current={id === scenario.id ? 'page' : undefined}>{name}</a>
+  {/each}
+</nav>
+
+<h2>{scenario.title}</h2>
+<p>{scenario.explanation}</p>
+{#if scenario.steps.length > 0}
+  <h3>Try it</h3>
+  <ol>
+    {#each scenario.steps as step (step)}
+      <li>{step}</li>
+    {/each}
+  </ol>
+{/if}
+<h3>Service Bus terms</h3>
+<dl>
+  {#each scenario.terms as { term, concept } (term)}
+    <dt>{term}</dt>
+    <dd>General concept: {concept}</dd>
+  {/each}
+</dl>
 <h3>Simplification note</h3>
-<p>
-  The message leaves the queue as soon as it is handed to the consumer, like Service Bus's
-  receive-and-delete mode. The default peek-lock mode is not shown yet. Travel and processing times are
-  made up, to be slow enough to watch.
-</p>
+<p>{scenario.simplification}</p>
+
+<style>
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding-top: 1rem;
+  }
+
+  [aria-current] {
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0 0 0.25rem;
+  }
+</style>

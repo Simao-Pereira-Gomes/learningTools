@@ -37,7 +37,12 @@
   <ActorBox kind="producer" name={actorName(PRODUCER)} at={position(PRODUCER, consumerIds)} />
   <ActorBox kind="queue" name={actorName(queue.id)} at={position(queue.id, consumerIds)} />
   {#each consumers as consumer (consumer.id)}
-    <ActorBox kind="consumer" name={actorName(consumer.id)} at={position(consumer.id, consumerIds)} />
+    <ActorBox
+      kind="consumer"
+      name={actorName(consumer.id)}
+      status={consumer.stopping ? 'stopping' : undefined}
+      at={position(consumer.id, consumerIds)}
+    />
   {/each}
 
   {#each queue.waiting as message, index (message.id)}

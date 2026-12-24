@@ -1,4 +1,4 @@
-import { createConsumer, dispatch, type Consumer } from '../../blocks/consumer'
+import { createConsumer, dispatch, release, type Consumer } from '../../blocks/consumer'
 import { createQueue, type Queue } from '../../blocks/queue'
 import type { Rules, Sim } from '../../engine'
 
@@ -6,27 +6,54 @@ export const PRODUCER = 'producer'
 
 const TRAVEL_MS = 1000
 const PROCESSING_MS = 1000
+export const MAX_CONSUMERS = 4
 
-export type Action = { type: 'send'; body: string }
+export type Action =
+  | { type: 'send'; body: string }
+  | { type: 'addConsumer' }
+  | { type: 'removeConsumer'; consumerId: string }
 
 export type Task = { type: 'processed'; consumerId: string }
 
 export interface State {
   queue: Queue
   consumers: Consumer[]
+  /** How many Consumers have ever existed, so a number is never reused. */
+  consumersCreated: number
 }
 
 function deliver(state: State, sim: Sim<Task>) {
   dispatch(state.queue, state.consumers, sim, TRAVEL_MS)
 }
 
-export const rules: Rules<State, Action, Task> = {
-  setup: () => ({
-    queue: createQueue('queue'),
-    consumers: [createConsumer('consumer-1')],
-  }),
+function remove(state: State, consumer: Consumer, sim: Sim<Task>) {
+  state.consumers.splice(state.consumers.indexOf(consumer), 1)
+  sim.record({ kind: 'consumerRemoved', actorId: consumer.id })
+}
 
-  act(_state, action, sim) {
+/** What differs between the starting points of Runs. */
+export interface Setup {
+  consumers: number
+}
+
+const behaviour: Omit<Rules<State, Action, Task>, 'setup'> = {
+  act(state, action, sim) {
+    if (action.type === 'removeConsumer') {
+      const consumer = state.consumers.find((c) => c.id === action.consumerId)
+      if (!consumer || consumer.stopping) return
+      if (!consumer.busy) return remove(state, consumer, sim)
+      consumer.stopping = true
+      sim.record({ kind: 'consumerStopping', actorId: consumer.id })
+      return
+    }
+    if (action.type === 'addConsumer') {
+      if (state.consumers.length >= MAX_CONSUMERS) return
+      const consumer = createConsumer(`consumer-${++state.consumersCreated}`, sim.now)
+      state.consumers.push(consumer)
+      sim.record({ kind: 'consumerAdded', actorId: consumer.id })
+      deliver(state, sim)
+      return
+    }
     const message = { id: sim.nextId('msg'), body: action.body }
     sim.record({ kind: 'sent', actorId: PRODUCER, messageId: message.id })
     sim.send(message, PRODUCER, 'queue', TRAVEL_MS)
@@ -48,8 +75,19 @@ export const rules: Rules<State, Action, Task> = {
   wake(state, task, sim) {
     const consumer = state.consumers.find((c) => c.id === task.consumerId)!
     sim.record({ kind: 'processed', actorId: consumer.id, messageId: consumer.message!.id })
-    consumer.message = null
-    consumer.busy = false
+    release(consumer, sim.now)
+    if (consumer.stopping) remove(state, consumer, sim)
     deliver(state, sim)
   },
+}
+
+export function rulesFor({ consumers }: Setup): Rules<State, Action, Task> {
+  return {
+    ...behaviour,
+    setup: () => ({
+      queue: createQueue('queue'),
+      consumers: Array.from({ length: consumers }, (_, i) => createConsumer(`consumer-${i + 1}`)),
+      consumersCreated: consumers,
+    }),
+  }
 }
