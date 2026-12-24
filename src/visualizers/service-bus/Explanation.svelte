@@ -1,56 +1,24 @@
+<!-- The guide to a Scenario: what it shows and what to try. -->
 <script lang="ts">
-  import type { Guide } from './guide'
-  import { hrefFor } from './id'
-  import { queuePages } from './scenarios'
-  import { topicPages } from './topic/scenarios'
+  import type { Guide } from "./guide";
 
-  let { scenario }: { scenario: Guide<unknown> } = $props()
+  let { scenario }: { scenario: Guide<unknown> } = $props();
 </script>
 
-<nav aria-label="Sandboxes and scenarios">
-  {#each [...queuePages, ...topicPages] as { id, name } (id)}
-    <a href={hrefFor(id)} aria-current={id === scenario.id ? 'page' : undefined}>{name}</a>
-  {/each}
-</nav>
-
 <h2>{scenario.title}</h2>
-<p>{scenario.explanation}</p>
+<p class="text-muted-foreground">{scenario.explanation}</p>
 {#if scenario.steps.length > 0}
-  <h3>Try it</h3>
-  <ol>
-    {#each scenario.steps as step (step)}
-      <li>{step}</li>
+  <ol class="mt-3 list-none space-y-2">
+    {#each scenario.steps as step, index (step)}
+      <li class="flex gap-2">
+        <span
+          class="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-[0.75rem] font-bold text-primary-foreground"
+          aria-hidden="true"
+        >
+          {index + 1}
+        </span>
+        {step}
+      </li>
     {/each}
   </ol>
 {/if}
-<h3>Service Bus terms</h3>
-<dl>
-  {#each scenario.terms as { term, concept } (term)}
-    <dt>{term}</dt>
-    <dd>General concept: {concept}</dd>
-  {/each}
-</dl>
-<h3>Simplification note</h3>
-<p>{scenario.simplification}</p>
-
-<style>
-  nav {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    padding-top: 1rem;
-  }
-
-  [aria-current] {
-    font-weight: 600;
-    text-decoration: none;
-  }
-
-  dt {
-    font-weight: 600;
-  }
-
-  dd {
-    margin: 0 0 0.25rem;
-  }
-</style>

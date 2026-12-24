@@ -1,137 +1,52 @@
+<!-- What the viewer can do to the Topic: asked for on the diagram, and shown beside what was clicked. -->
 <script lang="ts">
-  import type { Filter, Properties } from './filters'
-  import { MAX_NAME_LENGTH, MAX_SUBSCRIPTIONS, refusal, type Action, type State } from './rules'
-  import { parseValue } from './values'
+  import { onDestroy } from "svelte";
+  import { describeFilter } from "./filters";
+  import Panel from "./Panel.svelte";
+  import { ui } from "./ui.svelte";
+  import type { Action, State } from "./rules";
 
-  let { state: current, perform }: { state: State; perform: (action: Action) => void } = $props()
+  let {
+    state: current,
+    perform,
+  }: { state: State; perform: (action: Action) => void } = $props();
 
-  let subject = $state('order')
-  // The first two are what the Scenario's filters read. The viewer names any others.
-  let properties = $state<{ name: string; value: string; added?: boolean }[]>([
-    { name: 'region', value: 'EU' },
-    { name: 'total', value: '50' },
-  ])
-
-  let name = $state('')
-  let kind = $state<Filter['type']>('true')
-  let matchSubject = $state('')
-  let matchName = $state('')
-  let matchValue = $state('')
-  let expression = $state('')
-  let error = $state<string>()
-
-  function addProperty() {
-    properties.push({ name: '', value: '', added: true })
-  }
-
-  function publish(event: SubmitEvent) {
-    event.preventDefault()
-    const sent: Properties = Object.fromEntries(
-      properties.filter((p) => p.name && p.value !== '').map((p) => [p.name, parseValue(p.value)]),
-    )
-    perform({ type: 'publish', subject, properties: sent })
-  }
-
-  function filter(): Filter {
-    if (kind === 'sql') return { type: 'sql', expression }
-    if (kind === 'true') return { type: 'true' }
-    return {
-      type: 'correlation',
-      ...(matchSubject && { subject: matchSubject }),
-      // Half a condition is kept, so that it is refused rather than silently dropped.
-      ...((matchName || matchValue) && { properties: { [matchName]: parseValue(matchValue) } }),
-    }
-  }
-
-  function create(event: SubmitEvent) {
-    event.preventDefault()
-    const action = { type: 'addSubscription', name: name.trim(), filter: filter() } as const
-    error = refusal(current.subscriptions, action.name, action.filter)
-    if (error) return
-    perform(action)
-    name = ''
-  }
+  onDestroy(() => (ui.panel = null));
+  const title = $derived(
+    ui.panel === "compose"
+      ? "Message"
+      : ui.panel === "subscribe"
+        ? "New subscription"
+        : `Message ${ui.panel?.inspect}`
+  );
 </script>
 
-<form onsubmit={publish}>
-  <fieldset>
-    <legend>Publish a message</legend>
-    <label>Subject <input bind:value={subject} size="8" required /></label>
-    {#each properties as property, index (index)}
-      {#if property.added}
-        <label>Property name <input bind:value={property.name} size="8" /></label>
-      {/if}
-      <label>Value of {property.name} <input bind:value={property.value} size="6" /></label>
-    {/each}
-    <button>Publish</button>
-    <button type="button" onclick={addProperty}>Add property</button>
-  </fieldset>
-</form>
+<svelte:window
+  onkeydown={(event) => event.key === "Escape" && (ui.panel = null)}
+/>
 
-<form onsubmit={create}>
-  <fieldset>
-    <legend>Create a subscription</legend>
-    <label>Name <input bind:value={name} maxlength={MAX_NAME_LENGTH} size="12" /></label>
-    <label>
-      Filter
-      <select bind:value={kind} aria-label="Filter">
-        <option value="true">Everything</option>
-        <option value="correlation">Correlation</option>
-        <option value="sql">SQL</option>
-      </select>
-    </label>
-    {#if kind === 'correlation'}
-      <label>Subject is <input bind:value={matchSubject} size="8" /></label>
-      <label>Property <input bind:value={matchName} size="8" /></label>
-      <label>Equals <input bind:value={matchValue} size="8" /></label>
-    {:else if kind === 'sql'}
-      <label>SQL expression <input bind:value={expression} placeholder="total > 100" /></label>
-    {/if}
-    <button disabled={current.subscriptions.length >= MAX_SUBSCRIPTIONS}>Create subscription</button>
-    {#if error}
-      <p role="alert">{error}</p>
-    {/if}
-  </fieldset>
-</form>
+<span class="text-[0.85rem] text-muted-foreground">
+  Click the Producer to write a message, “+ Subscription” to add one, or an
+  envelope to inspect it.
+</span>
 
-<style>
-  /* Side by side where there is room. */
-  form {
-    flex: 1 1 24rem;
-  }
+<!-- The diagram shortens long filters; this has them in full. -->
+<ul aria-label="Subscriptions" class="sr-only">
+  {#each current.subscriptions as { id, name, filter, queue } (id)}
+    <li>{name}: {describeFilter(filter)} (waiting: {queue.waiting.length})</li>
+  {/each}
+</ul>
 
-  fieldset {
-    height: 100%;
-    box-sizing: border-box;
-    margin: 0;
-  }
-
-  fieldset {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: 0.5rem 1rem;
-    border: 1px solid var(--border);
-    border-radius: 0.6rem;
-  }
-
-  label {
-    display: flex;
-    flex-direction: column;
-  }
-
-  input,
-  select {
-    font: inherit;
-    padding: 0.3rem;
-    border: 1px solid var(--border);
-    border-radius: 0.4rem;
-    background: var(--surface);
-    color: inherit;
-  }
-
-  p {
-    flex-basis: 100%;
-    margin: 0;
-  }
-</style>
+{#if ui.panel}
+  <!-- On the left for the Producer, on the right for the rest. -->
+  <div
+    role="dialog"
+    aria-label={title}
+    class={[
+      "fixed top-28 z-40 max-h-[70vh] w-[21rem] overflow-y-auto rounded-2xl border-2 border-primary bg-card p-4 shadow-2xl",
+      ui.panel === "compose" ? "left-12" : "right-12",
+    ]}
+  >
+    <Panel state={current} {perform} />
+  </div>
+{/if}
