@@ -1,0 +1,120 @@
+<script lang="ts">
+  import type { Filter, Properties } from './filters'
+  import { MAX_NAME_LENGTH, MAX_SUBSCRIPTIONS, refusal, type Action, type State } from './rules'
+  import { typed } from './values'
+
+  let { state: current, perform }: { state: State; perform: (action: Action) => void } = $props()
+
+  let subject = $state('order')
+  let properties = $state([
+    { name: 'region', value: 'EU' },
+    { name: 'total', value: '50' },
+  ])
+
+  let name = $state('')
+  let kind = $state<Filter['type']>('true')
+  let matchSubject = $state('')
+  let matchName = $state('')
+  let matchValue = $state('')
+  let expression = $state('')
+  let error = $state<string>()
+
+  function publish(event: SubmitEvent) {
+    event.preventDefault()
+    const sent: Properties = Object.fromEntries(
+      properties.filter((p) => p.name && p.value !== '').map((p) => [p.name, typed(p.value)]),
+    )
+    perform({ type: 'publish', subject, properties: sent })
+  }
+
+  function filter(): Filter {
+    if (kind === 'sql') return { type: 'sql', expression }
+    if (kind === 'true') return { type: 'true' }
+    return {
+      type: 'correlation',
+      ...(matchSubject && { subject: matchSubject }),
+      ...(matchName && { properties: { [matchName]: typed(matchValue) } }),
+    }
+  }
+
+  function create(event: SubmitEvent) {
+    event.preventDefault()
+    const action = { type: 'addSubscription', name: name.trim(), filter: filter() } as const
+    error = refusal(current.subscriptions, action.name, action.filter)
+    if (error) return
+    perform(action)
+    name = ''
+  }
+</script>
+
+<form onsubmit={publish}>
+  <fieldset>
+    <legend>Publish a message</legend>
+    <label>Subject <input bind:value={subject} required /></label>
+    {#each properties as property, index (index)}
+      <label>Value of {property.name} <input bind:value={property.value} size="8" /></label>
+    {/each}
+    <button>Publish</button>
+  </fieldset>
+</form>
+
+<form onsubmit={create}>
+  <fieldset>
+    <legend>Create a subscription</legend>
+    <label>Name <input bind:value={name} maxlength={MAX_NAME_LENGTH} size="12" /></label>
+    <label>
+      Filter
+      <select bind:value={kind} aria-label="Filter">
+        <option value="true">Everything</option>
+        <option value="correlation">Correlation</option>
+        <option value="sql">SQL</option>
+      </select>
+    </label>
+    {#if kind === 'correlation'}
+      <label>Subject is <input bind:value={matchSubject} size="8" /></label>
+      <label>Property <input bind:value={matchName} size="8" /></label>
+      <label>Equals <input bind:value={matchValue} size="8" /></label>
+    {:else if kind === 'sql'}
+      <label>SQL expression <input bind:value={expression} placeholder="total > 100" /></label>
+    {/if}
+    <button disabled={current.subscriptions.length >= MAX_SUBSCRIPTIONS}>Create subscription</button>
+    {#if error}
+      <p role="alert">{error}</p>
+    {/if}
+  </fieldset>
+</form>
+
+<style>
+  form {
+    flex: 1 1 100%;
+  }
+
+  fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.5rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.6rem;
+  }
+
+  label {
+    display: flex;
+    flex-direction: column;
+  }
+
+  input,
+  select {
+    font: inherit;
+    padding: 0.3rem;
+    border: 1px solid var(--border);
+    border-radius: 0.4rem;
+    background: var(--surface);
+    color: inherit;
+  }
+
+  p {
+    flex-basis: 100%;
+    margin: 0;
+  }
+</style>

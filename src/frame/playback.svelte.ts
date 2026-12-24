@@ -1,4 +1,14 @@
-import { addAction, replay, stepBack, stepForward, type Replay, type Rules, type Run } from '../engine'
+import {
+  addAction,
+  replay,
+  shareRun,
+  stepBack,
+  stepForward,
+  type Position,
+  type Replay,
+  type Rules,
+  type Run,
+} from '../engine'
 
 // A hidden tab stops animation frames. Without a cap, simulated time would jump on return.
 const MAX_FRAME_MS = 100
@@ -6,13 +16,16 @@ const MAX_FRAME_MS = 100
 /**
  * The viewer's position in a Run. The only place where real time drives
  * simulated time. Call it while a component is being set up.
+ *
+ * With `shared`, it starts paused at that position in that Run.
  */
-export function createPlayback<State, Action, Task>(rules: Rules<State, Action, Task>, seed = 1) {
-  let run = $state.raw<Run<Action>>({ seed, actions: [] })
-  let moment = $state(0)
+export function createPlayback<State, Action, Task>(rules: Rules<State, Action, Task>, shared?: Position<Action>) {
+  const seed = shared?.run.seed ?? 1
+  let run = $state.raw<Run<Action>>(shared?.run ?? { seed, actions: [] })
+  let moment = $state(shared?.moment ?? 0)
   // Less than Infinity when only some of the events at `moment` have happened, after stepping.
-  let maxEvents = $state(Infinity)
-  let playing = $state(true)
+  let maxEvents = $state(shared?.maxEvents ?? Infinity)
+  let playing = $state(!shared)
   let speed = $state(1)
   const current = $derived(replay(rules, run, moment, maxEvents))
 
@@ -69,6 +82,11 @@ export function createPlayback<State, Action, Task>(rules: Rules<State, Action, 
       run = { seed, actions: [] }
       moment = 0
       maxEvents = Infinity
+    },
+    /** What a Share link needs to bring a recipient to this position. */
+    share(visualizer: string, scenario: string) {
+      const position = { run, moment, maxEvents: maxEvents === Infinity ? undefined : maxEvents }
+      return shareRun(rules, { visualizer, scenario }, position)
     },
     perform(action: Action) {
       run = addAction(run, current, action)

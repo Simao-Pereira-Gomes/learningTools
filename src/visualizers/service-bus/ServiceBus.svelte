@@ -1,21 +1,28 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import type { SharedRun } from '../../engine'
   import Frame from '../../frame/Frame.svelte'
   import { createPlayback } from '../../frame/playback.svelte'
+  import { linkTo } from '../../frame/shareLink'
   import Actions from './Actions.svelte'
   import { describe } from './describe'
   import Diagram from './Diagram.svelte'
   import Explanation from './Explanation.svelte'
-  import { rulesFor } from './rules'
+  import { rulesFor, type Action } from './rules'
   import type { Scenario } from './scenarios'
 
-  let { scenario }: { scenario: Scenario } = $props()
+  let { scenario, shared }: { scenario: Scenario; shared?: SharedRun<Action> } = $props()
 
-  // Read once: the parent creates a new instance for another Scenario.
-  const playback = createPlayback(untrack(() => rulesFor(scenario.setup)))
+  // Read once: the parent creates a new instance for another Scenario or Share link.
+  const playback = createPlayback(
+    untrack(() => rulesFor(scenario.setup)),
+    untrack(() => shared),
+  )
+
+  const share = () => linkTo(playback.share('service-bus', scenario.id))
 </script>
 
-<Frame title="Azure Service Bus" {playback} {describe}>
+<Frame title="Azure Service Bus" {playback} {describe} {share}>
   {#snippet diagram()}
     <Diagram replay={playback.current} />
   {/snippet}
