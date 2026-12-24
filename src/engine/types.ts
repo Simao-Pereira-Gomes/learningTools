@@ -66,4 +66,6 @@ export interface Replay<State> {
   state: State
   events: LoggedEvent[]
   inFlight: Transit[]
+  /** How many of the Run's Actions, in time order, have been applied. */
+  actionsApplied: number
 }

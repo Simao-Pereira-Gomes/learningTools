@@ -22,7 +22,7 @@ export type Action =
   | { type: 'slowDown'; consumerId: string }
   | { type: 'speedUp'; consumerId: string }
 
-export type Task = { type: 'processed'; consumerId: string } | { type: 'lockExpired'; token: string }
+export type Task = { type: 'processed' | 'leave'; consumerId: string } | { type: 'lockExpired'; token: string }
 
 export interface State {
   queue: Queue
@@ -42,10 +42,15 @@ function remove(state: State, consumer: Consumer, sim: Sim<Task>) {
   sim.record({ kind: 'consumerRemoved', actorId: consumer.id })
 }
 
+/** Leaving is a task of its own, so that a viewer can step to it. */
+function leaveNext(consumer: Consumer, sim: Sim<Task>) {
+  sim.after(0, { type: 'leave', consumerId: consumer.id })
+}
+
 /** The Consumer is done with its Message and free for another. */
 function finish(state: State, consumer: Consumer, sim: Sim<Task>) {
   release(consumer, sim.now)
-  if (consumer.stopping) remove(state, consumer, sim)
+  if (consumer.stopping) leaveNext(consumer, sim)
   deliver(state, sim)
 }
 
@@ -100,7 +105,7 @@ const behaviour: Omit<Rules<State, Action, Task>, 'setup'> = {
       release(consumer, sim.now)
       consumer.crashed = true
       sim.record({ kind: 'consumerCrashed', actorId: consumer.id })
-      if (consumer.stopping) remove(state, consumer, sim)
+      if (consumer.stopping) leaveNext(consumer, sim)
       return
     }
     if (action.type === 'slowDown' || action.type === 'speedUp') {
@@ -151,8 +156,13 @@ const behaviour: Omit<Rules<State, Action, Task>, 'setup'> = {
       deliver(state, sim)
       return
     }
-    // Out of date if the Consumer has since settled that Message, changed speed or left.
     const consumer = state.consumers.find((c) => c.id === task.consumerId)
+    if (task.type === 'leave') {
+      // It may already have left, by crashing.
+      if (consumer) remove(state, consumer, sim)
+      return
+    }
+    // Out of date if the Consumer has since settled that Message, changed speed or left.
     if (consumer?.finishesAt === sim.now) settle(state, consumer, 'processed', sim)
   },
 }

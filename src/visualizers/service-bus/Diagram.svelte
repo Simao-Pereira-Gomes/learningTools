@@ -75,7 +75,7 @@
     display: block;
     width: 100%;
     /* Leaves room for the controls below on short, wide screens. */
-    max-height: 70vh;
+    max-height: 62vh;
   }
 
   .lock {

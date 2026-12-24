@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { replay, type TimedAction } from '../../engine'
+import { replay, stepForward, type TimedAction } from '../../engine'
 import { rulesFor, type Action } from './rules'
 import { findScenario } from './scenarios'
 
@@ -151,6 +151,27 @@ describe(`crashed Consumer (${LEARN}/azure/service-bus-messaging/service-bus-dea
     const { state } = at(2500, send(0, 'a'), act(2500, { type: 'removeConsumer', consumerId: 'consumer-1' }), crash(2500))
 
     expect(state.consumers).toEqual([])
+  })
+})
+
+describe('stepping through', () => {
+  test('every step is a single event, including a crashed or slow Consumer leaving', () => {
+    const remove = act(2500, { type: 'removeConsumer', consumerId: 'consumer-1' })
+    const paths = [
+      [send(0, 'a'), remove, act(2500, { type: 'crash' as const, consumerId: 'consumer-1' })],
+      [send(0, 'a'), remove, abandon(2500)],
+      [slowDown(0), send(0, 'a'), addConsumer(0)],
+    ]
+    for (const actions of paths) {
+      const run = { seed: 1, actions }
+      const total = replay(rules, run, 30_000).events.length
+      let position = replay(rules, run, 0, 0)
+      while (position.events.length < total) {
+        const next = stepForward(rules, run, position)
+        expect(next.events).toHaveLength(position.events.length + 1)
+        position = next
+      }
+    }
   })
 })
 
