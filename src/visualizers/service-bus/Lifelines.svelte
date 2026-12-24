@@ -1,14 +1,18 @@
-<!-- One bar for each Message, over simulated time, so that redelivery stays on screen after it has happened. -->
+<!-- One bar for each Message, or each copy of one, over simulated time, so that redelivery stays on screen after it has happened. -->
 <script lang="ts">
-  import type { LoggedEvent, Moment } from "../../engine";
-  import { lifelines, type Stage } from "./lifelines";
+  import type { Moment } from "../../engine";
+  import Icon, { type IconName } from "../../frame/Icon.svelte";
+  import type { Lifeline, Stage } from "./lifelines";
 
-  let { events, moment }: { events: LoggedEvent[]; moment: Moment } = $props();
+  let {
+    lines,
+    moment,
+    max = 3,
+  }: { lines: Lifeline[]; moment: Moment; max?: number } = $props();
 
-  /** The time the panel is wide enough for, and the rows it shows. */
+  /** The time the panel is wide enough for. */
   const WINDOW_MS = 16_000;
   const TICK_MS = 2_000;
-  const ROWS = 3;
 
   const from = $derived(Math.max(0, moment - WINDOW_MS * 0.85));
   const percent = (at: Moment) =>
@@ -20,57 +24,55 @@
     ).filter((tick) => tick <= from + WINDOW_MS)
   );
   const rows = $derived(
-    lifelines(events, moment)
-      .filter((line) => line.spans.at(-1)!.to >= from)
-      .slice(-ROWS)
+    lines.filter((line) => line.spans.at(-1)!.to >= from).slice(-max)
   );
 
   /** Each stage is told apart by its icon as well as its colour. */
   const STAGES: Record<
     Stage,
-    { icon: string; name: string; outcome: string; fill: string }
+    { icon: IconName; name: string; outcome: string; fill: string }
   > = {
     sending: {
-      icon: "➤",
+      icon: "send",
       name: "sending",
       outcome: "on its way",
       fill: "bg-primary/35",
     },
     waiting: {
-      icon: "⏳",
+      icon: "wait",
       name: "waiting",
       outcome: "waiting",
       fill: "bg-secondary",
     },
     processing: {
-      icon: "⚙",
+      icon: "work",
       name: "processing",
       outcome: "processing",
       fill: "bg-warn/45",
     },
     completed: {
-      icon: "✓",
+      icon: "check",
       name: "completed",
-      outcome: "✓ completed",
+      outcome: "completed",
       fill: "bg-ok/45",
     },
     dead: {
-      icon: "✕",
+      icon: "cross",
       name: "dead-lettered",
-      outcome: "✕ dead-lettered",
+      outcome: "dead-lettered",
       fill: "bg-destructive/45",
     },
   };
 </script>
 
 <section
-  class="h-36 shrink-0 overflow-y-auto rounded-xl border bg-card px-4 py-2 text-[0.8rem]"
+  class="h-40 shrink-0 overflow-y-auto rounded-xl border bg-card px-4 py-2 text-[0.8rem]"
 >
   <div class="mb-1 flex flex-wrap gap-x-3 text-muted-foreground">
     {#each Object.values(STAGES) as { icon, name, fill } (name)}
       <span class="flex items-center gap-1">
         <span class="size-3 rounded {fill}"></span>
-        {icon}
+        <Icon name={icon} class="size-3.5" />
         {name}
       </span>
     {/each}
@@ -82,7 +84,7 @@
     </p>
   {:else}
     <div
-      class="relative mr-28 ml-16 h-4 text-muted-foreground"
+      class="relative mr-28 ml-40 h-4 text-muted-foreground"
       aria-hidden="true"
     >
       {#each ticks as tick (tick)}
@@ -99,7 +101,7 @@
         class="flex items-center"
         aria-label="{messageId}: {spans.map((s) => s.label).join(', ')}"
       >
-        <strong class="w-16 shrink-0">{messageId}</strong>
+        <strong class="w-40 shrink-0 truncate">{messageId}</strong>
         <span class="relative h-5 flex-1 rounded bg-muted">
           {#each spans.filter((s) => s.to > from) as span (`${span.from} ${span.stage}`)}
             <span
@@ -110,7 +112,10 @@
               style="left:{percent(span.from)}%;width:{percent(span.to) -
                 percent(span.from)}%"
             >
-              {STAGES[span.stage].icon}
+              <Icon
+                name={STAGES[span.stage].icon}
+                class="size-3 align-middle"
+              />
             </span>
           {/each}
           <!-- Where the Run is now. -->

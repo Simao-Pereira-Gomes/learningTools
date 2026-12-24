@@ -1,5 +1,6 @@
 <!-- A Consumer on the diagram: what it is doing, and what the viewer can do to it. -->
 <script lang="ts">
+  import Icon from "../../frame/Icon.svelte";
   import type { Consumer } from "./consumer";
   import { CONSUMER_BOX, type Point } from "./layout";
   import { actorName } from "./names";
@@ -59,7 +60,7 @@
         disabled={!message}
         onclick={() => perform({ type: "complete", consumerId: id })}
       >
-        ✓
+        <Icon name="check" />
       </button>
       <button
         class={button}
@@ -68,7 +69,7 @@
         disabled={!message}
         onclick={() => perform({ type: "abandon", consumerId: id })}
       >
-        ↩
+        <Icon name="undo" />
       </button>
       <button
         class={button}
@@ -78,7 +79,7 @@
         onclick={() =>
           perform({ type: slow ? "speedUp" : "slowDown", consumerId: id })}
       >
-        {slow ? "🐇" : "🐢"}
+        <Icon name={slow ? "fast" : "slow"} />
       </button>
       <button
         class={button}
@@ -87,7 +88,7 @@
         disabled={crashed}
         onclick={() => perform({ type: "crash", consumerId: id })}
       >
-        💥
+        <Icon name="crash" />
       </button>
     </div>
   </div>

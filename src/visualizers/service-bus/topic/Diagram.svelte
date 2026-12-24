@@ -1,5 +1,6 @@
 <!-- The Topic, its Subscriptions and their Consumers. The Producer, the dashed box and envelopes can be clicked. -->
 <script lang="ts">
+  import Icon from "../../../frame/Icon.svelte";
   import type { Replay } from "../../../engine";
   import ActorBox from "../ActorBox.svelte";
   import { PRODUCER } from "../rules";
@@ -177,7 +178,7 @@
         aria-label="{paused ? 'Resume' : 'Pause'} {name} consumer"
         onclick={() => perform({ type: "toggleConsumer", subscriptionId: id })}
       >
-        {paused ? "►" : "❚❚"}
+        <Icon name={paused ? "play" : "pause"} />
       </button>
     </foreignObject>
   {/each}

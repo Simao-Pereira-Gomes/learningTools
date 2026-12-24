@@ -38,16 +38,22 @@ const LABELS: Record<Stage, string> = {
 /** How long the end of a Message's life is drawn for. */
 export const END_MS = 1500;
 
-export function lifelines(events: LoggedEvent[], moment: Moment): Lifeline[] {
+/** The start of a stage in the life of whatever `id` names. */
+export interface Change {
+  id: string;
+  stage: Stage;
+  at: Moment;
+  label: string;
+}
+
+/** Turns stage changes, in the order they were logged, into one row of spans for each id. */
+export function spansFrom(changes: Change[], moment: Moment): Lifeline[] {
   const lines = new Map<string, Span[]>();
-  for (const { kind, actorId, messageId, at } of events) {
-    const stage = STARTS[kind];
-    if (!stage || !messageId) continue;
-    const spans = lines.get(messageId) ?? [];
-    lines.set(messageId, spans);
+  for (const { id, stage, at, label } of changes) {
+    const spans = lines.get(id) ?? [];
+    lines.set(id, spans);
     const last = spans.at(-1);
     if (last) last.to = at;
-    const label = stage === "processing" ? actorName(actorId!) : LABELS[stage];
     const ends = stage === "completed" || stage === "dead";
     spans.push({ stage, from: at, to: ends ? at + END_MS : moment, label });
   }
@@ -58,4 +64,14 @@ export function lifelines(events: LoggedEvent[], moment: Moment): Lifeline[] {
       (span, index) => index === spans.length - 1 || span.to > span.from
     ),
   }));
+}
+
+export function lifelines(events: LoggedEvent[], moment: Moment): Lifeline[] {
+  const changes = events.flatMap(({ kind, actorId, messageId, at }) => {
+    const stage = STARTS[kind];
+    if (!stage || !messageId) return [];
+    const label = stage === "processing" ? actorName(actorId!) : LABELS[stage];
+    return [{ id: messageId, stage, at, label }];
+  });
+  return spansFrom(changes, moment);
 }

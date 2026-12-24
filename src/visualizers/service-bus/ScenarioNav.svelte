@@ -1,5 +1,6 @@
 <!-- Picks a Sandbox or Scenario: step through them in order, or open the menu of all of them. -->
 <script lang="ts">
+  import Icon from "../../frame/Icon.svelte";
   import { hrefFor } from "./id";
   import { queuePages } from "./scenarios";
   import { topicPages } from "./topic/scenarios";
@@ -21,26 +22,27 @@
 
 <nav class="flex items-center gap-1" aria-label="Sandboxes and scenarios">
   <button
-    class="rounded-md border px-2 py-0.5 disabled:opacity-30"
+    class="grid size-9 place-items-center rounded-lg border bg-card hover:bg-accent disabled:opacity-35"
     aria-label="Previous scenario"
     disabled={index <= 0}
     onclick={() => go(all[index - 1].id)}
   >
-    ‹
+    <Icon name="previous" />
   </button>
   <button
-    class="rounded-md border bg-card px-3 py-0.5 text-[0.9rem] font-semibold"
+    class="flex h-9 min-w-64 items-center justify-between gap-3 rounded-lg border bg-card px-3 text-[0.85rem] font-semibold hover:bg-accent"
     popovertarget="chapters"
   >
-    {group.kind}: {all[index]?.name} ▾
+    {group.kind}: {all[index]?.name}
+    <Icon name="down" />
   </button>
   <button
-    class="rounded-md border px-2 py-0.5 disabled:opacity-30"
+    class="grid size-9 place-items-center rounded-lg border bg-card hover:bg-accent disabled:opacity-35"
     aria-label="Next scenario"
     disabled={index >= all.length - 1}
     onclick={() => go(all[index + 1].id)}
   >
-    ›
+    <Icon name="next" />
   </button>
   <span class="ml-1 text-[0.75rem] text-muted-foreground">
     {index + 1} of {all.length}

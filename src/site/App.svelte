@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { setContext, untrack } from "svelte";
+  import { SITE_MENU, type SiteMenu } from "../frame/siteMenu";
   import DamagedShare from "../frame/DamagedShare.svelte";
   import OpenRunFile from "../frame/OpenRunFile.svelte";
   import { visualizers } from "./registry";
@@ -15,6 +17,18 @@
   // Raised to make a new instance of the current page.
   let restarts = $state(0);
 
+  // A page with a settings menu takes these into it; elsewhere they sit in the corner.
+  let claims = $state(0);
+  setContext<SiteMenu>(SITE_MENU, {
+    get items() {
+      return siteItems;
+    },
+    claim() {
+      untrack(() => claims++);
+      return () => untrack(() => claims--);
+    },
+  });
+
   function startFresh() {
     damagedFile = false;
     // Drops any Run held in the URL. The new instance reads it.
@@ -25,13 +39,20 @@
 
 <svelte:window onhashchange={() => (id = route())} />
 
-<div class="absolute top-3 right-4 flex gap-1.5">
+{#snippet siteItems(row: boolean = true)}
+  <ThemeSwitch {row} />
   <OpenRunFile
+    {row}
     visualizers={visualizers.map((v) => v.id)}
     ondamaged={(damaged) => (damagedFile = damaged)}
   />
-  <ThemeSwitch />
-</div>
+{/snippet}
+
+{#if claims === 0}
+  <div class="absolute top-3 right-4 flex gap-1.5">
+    {@render siteItems(false)}
+  </div>
+{/if}
 
 {#if damagedFile}
   <DamagedShare

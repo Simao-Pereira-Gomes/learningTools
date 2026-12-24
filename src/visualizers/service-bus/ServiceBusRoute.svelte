@@ -8,6 +8,7 @@
   import Diagram from "./Diagram.svelte";
   import { hrefFor, SERVICE_BUS } from "./id";
   import Lifelines from "./Lifelines.svelte";
+  import { lifelines } from "./lifelines";
   import { rulesFor, type Action } from "./rules";
   import RunView from "./RunView.svelte";
   import { findScenario, sandbox } from "./scenarios";
@@ -15,6 +16,7 @@
   import { describe as describeTopic } from "./topic/describe";
   import TopicDiagram from "./topic/Diagram.svelte";
   import { topicRulesFor, type Action as TopicAction } from "./topic/rules";
+  import { copyLifelines } from "./topic/lifelines";
   import { findTopicScenario } from "./topic/scenarios";
 
   const fromUrl = () => ({
@@ -70,6 +72,13 @@
           {#snippet actions(state, perform)}
             <TopicActions {state} {perform} />
           {/snippet}
+          {#snippet history(replay)}
+            <Lifelines
+              lines={copyLifelines(replay.events, replay.moment)}
+              moment={replay.moment}
+              max={4}
+            />
+          {/snippet}
         </RunView>
       {:else}
         <RunView
@@ -85,7 +94,10 @@
             <Actions {state} {perform} />
           {/snippet}
           {#snippet history(replay)}
-            <Lifelines events={replay.events} moment={replay.moment} />
+            <Lifelines
+              lines={lifelines(replay.events, replay.moment)}
+              moment={replay.moment}
+            />
           {/snippet}
         </RunView>
       {/if}

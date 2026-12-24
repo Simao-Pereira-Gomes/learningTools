@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { moreActions, showGuide, showLifelines } from "./helpers";
+import { moreActions, showGuide, showLifelines, publish } from "./helpers";
 
 const diagram = (page: Page) => page.getByRole("region", { name: "Diagram" });
 const click = (page: Page, name: string) =>
@@ -95,4 +95,35 @@ test.describe("with motion", () => {
     expect(between).toBeGreaterThan(start);
     expect(between).toBeLessThan(end - 5);
   });
+});
+
+test("a topic has lifelines too, one for each copy", async ({ page }) => {
+  await open(page, "/filtered-subscriptions");
+  await showLifelines(page);
+  await publish(page);
+  await page.clock.runFor(6000);
+
+  await expect(
+    page.getByRole("list", { name: "Message lifelines" }).getByRole("listitem")
+  ).toHaveText([
+    /msg-1 · all-orders\s+completed/,
+    /msg-1 · europe\s+completed/,
+  ]);
+});
+
+test("the header's controls are in one row, at one height", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await open(page);
+  const boxes = await Promise.all(
+    ["Previous scenario", "Next scenario", "Settings"].map(
+      async (name) => (await page.getByRole("button", { name }).boundingBox())!
+    )
+  );
+
+  expect(new Set(boxes.map((b) => `${b.y} ${b.height}`)).size).toBe(1);
+  await expect(page.getByRole("button", { name: "Open run file" })).toHaveCount(
+    0
+  );
 });

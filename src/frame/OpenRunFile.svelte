@@ -8,9 +8,11 @@
     /** The ids of the Visualizers there are. */
     visualizers: string[];
     ondamaged: (damaged: boolean) => void;
+    /** Drawn as a line of the settings menu. */
+    row?: boolean;
   }
 
-  let { visualizers, ondamaged }: Props = $props();
+  let { visualizers, ondamaged, row = false }: Props = $props();
 
   let input: HTMLInputElement;
 
@@ -33,11 +35,17 @@
   }
 </script>
 
-<Button variant="outline" title="Open run file" onclick={() => input.click()}>
-  <span aria-hidden="true">Open…</span><span class="sr-only">
-    Open run file
-  </span>
-</Button>
+{#if row}
+  <button
+    type="button"
+    class="flex h-9 w-full items-center rounded-md px-2 hover:bg-accent"
+    onclick={() => input.click()}
+  >
+    Open run file…
+  </button>
+{:else}
+  <Button variant="outline" onclick={() => input.click()}>Open run file</Button>
+{/if}
 <input
   bind:this={input}
   type="file"

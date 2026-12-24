@@ -2,11 +2,18 @@
 <script lang="ts">
   import * as Card from "$lib/components/ui/card";
   import * as Tabs from "$lib/components/ui/tabs";
-  import type { ComponentProps, Snippet } from "svelte";
+  import {
+    getContext,
+    onMount,
+    type ComponentProps,
+    type Snippet,
+  } from "svelte";
   import { prefersReducedMotion } from "svelte/motion";
   import { fly } from "svelte/transition";
   import type { LoggedEvent } from "../engine";
-  import { Button } from "$lib/components/ui/button";
+  import Icon from "./Icon.svelte";
+  import MenuRow from "./MenuRow.svelte";
+  import { SITE_MENU, type SiteMenu } from "./siteMenu";
   import EventLog from "./EventLog.svelte";
   import { isShown, rememberShown } from "./extras";
   import PlaybackControls from "./PlaybackControls.svelte";
@@ -53,6 +60,9 @@
     historyShown = !historyShown;
     rememberShown("history", historyShown);
   }
+  const site = getContext<SiteMenu | undefined>(SITE_MENU);
+  onMount(() => site?.claim());
+
   function toggleGuide() {
     guideShown = !guideShown;
     rememberShown("guide", guideShown);
@@ -60,49 +70,47 @@
 </script>
 
 <main class="flex h-dvh min-h-[36rem] flex-col gap-3 px-4 py-3">
-  <!-- The room on the right is for the site's buttons. -->
-  <header class="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 pr-28">
+  <header class="flex flex-wrap items-center gap-2">
     <a
       href="#/"
-      class="text-muted-foreground no-underline hover:text-foreground"
+      class="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
       aria-label="All visualizers"
     >
-      ←
+      <Icon name="back" />
     </a>
-    <h1 class="text-[1.15rem]!">{title}</h1>
+    <h1 class="mr-3 text-[1.15rem]! leading-9!">{title}</h1>
     {@render nav()}
-    <Button
-      variant="outline"
-      size="sm"
-      class="mr-12 ml-auto"
+    <button
+      class="ml-auto flex h-9 items-center gap-2 rounded-lg border bg-card px-3 text-[0.85rem] font-semibold hover:bg-accent"
       popovertarget="settings"
     >
+      <Icon name="settings" />
       Settings
-    </Button>
+    </button>
     <div
       id="settings"
       popover
-      class="fixed top-14 right-4 left-auto m-0 w-72 rounded-xl border bg-card p-3 text-[0.9rem] text-foreground shadow-2xl"
+      class="fixed top-14 right-4 left-auto m-0 w-64 rounded-xl border bg-card p-1.5 text-[0.85rem] text-foreground shadow-2xl"
     >
-      <label class="flex items-center justify-between gap-3 py-1">
-        Guide and events
-        <input
-          type="checkbox"
-          role="switch"
-          checked={guideShown}
-          onchange={toggleGuide}
-        />
-      </label>
+      <MenuRow
+        label="Guide and events"
+        role="switch"
+        aria-checked={guideShown}
+        on={guideShown}
+        onclick={toggleGuide}
+      />
       {#if history}
-        <label class="flex items-center justify-between gap-3 py-1">
-          Message lifelines
-          <input
-            type="checkbox"
-            role="switch"
-            checked={historyShown}
-            onchange={toggleHistory}
-          />
-        </label>
+        <MenuRow
+          label="Message lifelines"
+          role="switch"
+          aria-checked={historyShown}
+          on={historyShown}
+          onclick={toggleHistory}
+        />
+      {/if}
+      {#if site}
+        <hr class="my-1" />
+        {@render site.items()}
       {/if}
     </div>
     {#if playback.differsFromShared}

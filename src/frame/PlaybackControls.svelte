@@ -1,6 +1,8 @@
 <script lang="ts">
   import { Button } from "$lib/components/ui/button";
 
+  import Icon from "./Icon.svelte";
+
   interface Props {
     playback: {
       playing: boolean;
@@ -30,7 +32,7 @@
     title="Step back"
     onclick={() => playback.stepBack()}
   >
-    ◀
+    <Icon name="stepBack" />
   </Button>
   <Button
     size="sm"
@@ -39,7 +41,7 @@
     title={playback.playing ? "Pause" : "Play"}
     onclick={() => (playback.playing ? playback.pause() : playback.play())}
   >
-    {playback.playing ? "❚❚" : "►"}
+    <Icon name={playback.playing ? "pause" : "play"} />
   </Button>
   <Button
     variant="ghost"
@@ -48,7 +50,7 @@
     title="Step forward"
     onclick={() => playback.stepForward()}
   >
-    ▶
+    <Icon name="stepForward" />
   </Button>
   <Button
     variant="ghost"
@@ -58,7 +60,8 @@
     aria-label="Speed, rewind and reset"
     onclick={() => (more = !more)}
   >
-    {playback.speed}× ⋯
+    {playback.speed}×
+    <Icon name="more" />
   </Button>
   {#if more}
     <Button
@@ -68,7 +71,7 @@
       title="Rewind"
       onclick={() => playback.rewind()}
     >
-      ⏮
+      <Icon name="rewind" />
     </Button>
     <Button
       variant="ghost"
@@ -77,7 +80,7 @@
       title="Reset"
       onclick={() => playback.reset()}
     >
-      ↺
+      <Icon name="reset" />
     </Button>
     <div class="flex" role="group" aria-label="Speed">
       {#each speeds as speed (speed)}
