@@ -32,8 +32,8 @@
     <section class="panel" aria-label="Diagram">{@render diagram()}</section>
     <section class="controls" aria-label="Controls">
       <PlaybackControls {playback} />
-      {@render actions()}
       <ShareButton {share} />
+      {@render actions()}
     </section>
   </div>
 
