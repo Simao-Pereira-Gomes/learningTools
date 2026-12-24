@@ -1,11 +1,11 @@
-<!-- Looks at the dead-letter queue without taking anything from it. A popover, so it takes no room in the layout. -->
+<!-- Looks at the dead-letter queue without taking anything from it. Neither part takes room in the layout. -->
 <script lang="ts">
   import type { DeadLetter } from '../../blocks/queue'
 
   let { messages }: { messages: DeadLetter[] } = $props()
 </script>
 
-<button popovertarget="dead-letters">Inspect dead-letter queue ({messages.length})</button>
+<button class="open" popovertarget="dead-letters">Inspect dead-letter queue ({messages.length})</button>
 
 <div id="dead-letters" popover role="dialog" aria-labelledby="dead-letters-title">
   <h2 id="dead-letters-title">Dead-letter queue</h2>
@@ -33,6 +33,14 @@
 </div>
 
 <style>
+  /* In the corner of the diagram, beside the dead-letter queue. */
+  .open {
+    position: absolute;
+    top: 0.75rem;
+    left: 0;
+    max-width: 12rem;
+  }
+
   [popover] {
     max-width: min(30rem, 90vw);
     max-height: 80vh;
