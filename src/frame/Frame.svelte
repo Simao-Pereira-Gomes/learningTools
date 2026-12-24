@@ -1,16 +1,13 @@
 <!-- The layout every Visualizer shares: diagram, controls below, event log and explanation at the side. -->
 <script lang="ts">
-  import type { Snippet } from 'svelte'
+  import type { ComponentProps, Snippet } from 'svelte'
   import type { LoggedEvent } from '../engine'
   import EventLog from './EventLog.svelte'
   import PlaybackControls from './PlaybackControls.svelte'
 
   interface Props {
     title: string
-    playback: {
-      playing: boolean
-      play(): void
-      pause(): void
+    playback: ComponentProps<typeof PlaybackControls>['playback'] & {
       current: { events: LoggedEvent[] }
     }
     describe: (event: LoggedEvent) => string

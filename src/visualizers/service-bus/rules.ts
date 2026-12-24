@@ -13,7 +13,7 @@ export type Action =
   | { type: 'addConsumer' }
   | { type: 'removeConsumer'; consumerId: string }
 
-export type Task = { type: 'processed'; consumerId: string }
+export type Task = { type: 'processed' | 'leave'; consumerId: string }
 
 export interface State {
   queue: Queue
@@ -74,9 +74,11 @@ const behaviour: Omit<Rules<State, Action, Task>, 'setup'> = {
 
   wake(state, task, sim) {
     const consumer = state.consumers.find((c) => c.id === task.consumerId)!
+    if (task.type === 'leave') return remove(state, consumer, sim)
     sim.record({ kind: 'processed', actorId: consumer.id, messageId: consumer.message!.id })
     release(consumer, sim.now)
-    if (consumer.stopping) remove(state, consumer, sim)
+    // Leaving is a task of its own, so that a viewer can step to it.
+    if (consumer.stopping) sim.after(0, { type: 'leave', consumerId: consumer.id })
     deliver(state, sim)
   },
 }
