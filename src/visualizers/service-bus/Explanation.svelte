@@ -1,11 +1,12 @@
 <script lang="ts">
   import { sandbox, scenarios, type Scenario } from './scenarios'
+  import { topicSandbox, topicScenarios } from './topic/scenarios'
 
-  let { scenario }: { scenario: Scenario } = $props()
+  let { scenario }: { scenario: Scenario<unknown> } = $props()
 </script>
 
 <nav aria-label="Scenarios">
-  {#each [sandbox, ...scenarios] as { id, name } (id)}
+  {#each [sandbox, ...scenarios, topicSandbox, ...topicScenarios] as { id, name } (id)}
     <a href="#/service-bus{id && `/${id}`}" aria-current={id === scenario.id ? 'page' : undefined}>{name}</a>
   {/each}
 </nav>
