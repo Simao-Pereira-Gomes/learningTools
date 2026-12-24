@@ -1,27 +1,42 @@
-<!-- Picks the Scenario named by the URL. Each one is a Run of its own. -->
+<!-- Picks the Scenario named by the URL, or by the Share link in it. Each one is a Run of its own. -->
 <script lang="ts">
+  import type { SharedRun } from '../../engine'
+  import { sharedRunInUrl } from '../../frame/shareLink'
+  import type { Action } from './rules'
   import { findScenario, sandbox } from './scenarios'
   import ServiceBus from './ServiceBus.svelte'
+  import type { Action as TopicAction } from './topic/rules'
   import { findTopicScenario } from './topic/scenarios'
   import Topic from './topic/Topic.svelte'
 
-  // The segment after `#/service-bus/`. Anything unknown opens the Sandbox.
-  const segment = () => location.hash.replace(/^#\/?/, '').split('?')[0].split('/')[1]
-  const fromUrl = () => {
-    const id = segment()
-    const topic = findTopicScenario(id)
-    return topic ? { topic } : { queue: findScenario(id) ?? sandbox }
+  const fromUrl = () => ({
+    url: location.hash,
+    // The segment after `#/service-bus/`.
+    id: location.hash.replace(/^#\/?/, '').split('?')[0].split('/')[1],
+    shared: sharedRunInUrl<unknown>(),
+  })
+
+  // A Share link names its own Scenario. Anything unknown opens the Sandbox.
+  function choose(id: string | undefined, shared: SharedRun<unknown> | undefined) {
+    const wanted = shared?.scenario ?? id ?? ''
+    const topic = findTopicScenario(wanted)
+    return topic
+      ? { topic, shared: shared as SharedRun<TopicAction> | undefined }
+      : { queue: findScenario(wanted) ?? sandbox, shared: shared as SharedRun<Action> | undefined }
   }
 
-  let chosen = $state.raw(fromUrl())
+  let page = $state.raw(fromUrl())
 </script>
 
-<svelte:window onhashchange={() => (chosen = fromUrl())} />
+<svelte:window onhashchange={() => (page = fromUrl())} />
 
-{#key (chosen.topic ?? chosen.queue).id}
-  {#if chosen.topic}
-    <Topic scenario={chosen.topic} />
-  {:else}
-    <ServiceBus scenario={chosen.queue} />
-  {/if}
+{#key page.url}
+  {#await page.shared then shared}
+    {const chosen = $derived(choose(page.id, shared))}
+    {#if chosen.topic}
+      <Topic scenario={chosen.topic} shared={chosen.shared} />
+    {:else}
+      <ServiceBus scenario={chosen.queue} shared={chosen.shared} />
+    {/if}
+  {/await}
 {/key}
