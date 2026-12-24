@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { actorName } from './names'
   import { MAX_CONSUMERS, type Action, type State } from './rules'
 
   let { state, perform }: { state: State; perform: (action: Action) => void } = $props()
@@ -13,3 +14,31 @@
 <button disabled={!newest} onclick={() => perform({ type: 'removeConsumer', consumerId: newest!.id })}>
   Remove consumer
 </button>
+
+<div class="consumers">
+  {#each state.consumers as { id, message, slow, crashed } (id)}
+    <div role="group" aria-label={actorName(id)}>
+      <span>{actorName(id)}</span>
+      <button disabled={!message} onclick={() => perform({ type: 'complete', consumerId: id })}>Complete</button>
+      <button disabled={!message} onclick={() => perform({ type: 'abandon', consumerId: id })}>Abandon</button>
+      <button disabled={crashed} onclick={() => perform({ type: slow ? 'speedUp' : 'slowDown', consumerId: id })}>
+        {slow ? 'Speed up' : 'Slow down'}
+      </button>
+      <button disabled={crashed} onclick={() => perform({ type: 'crash', consumerId: id })}>Crash</button>
+    </div>
+  {/each}
+</div>
+
+<style>
+  .consumers {
+    flex-basis: 100%;
+  }
+
+  [role='group'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+</style>

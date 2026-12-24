@@ -18,8 +18,9 @@
       message ? [{ id, message, at: position(id, consumerIds) }] : [],
     ),
   )
+  // A Message can be on its way to a Consumer that has since been removed.
   const travelling = $derived(
-    replay.inFlight.map(({ message, from, to, sentAt, arrivesAt }) => {
+    replay.inFlight.filter(({ to }) => to === queue.id || consumerIds.includes(to)).map(({ message, from, to, sentAt, arrivesAt }) => {
       const start = position(from, consumerIds)
       const end = position(to, consumerIds)
       const done = (replay.moment - sentAt) / (arrivesAt - sentAt)
@@ -40,7 +41,7 @@
     <ActorBox
       kind="consumer"
       name={actorName(consumer.id)}
-      status={consumer.stopping ? 'stopping' : undefined}
+      status={consumer.crashed ? 'crashed' : consumer.stopping ? 'stopping' : consumer.slow ? 'slow' : undefined}
       at={position(consumer.id, consumerIds)}
     />
   {/each}
@@ -52,6 +53,12 @@
       text={message.id}
       label="{message.id} waiting in {actorName(queue.id)}"
     />
+  {/each}
+
+  {#each queue.locked as { token, message, expiresAt }, index (token)}
+    <text class="lock" x={queueAt.x} y={queueAt.y + 72 + index * 22}>
+      {message.id}: lock {Math.ceil((expiresAt - replay.moment) / 1000)}s, delivery {message.deliveryCount}
+    </text>
   {/each}
 
   {#each processing as { id, message, at } (id)}
@@ -68,6 +75,12 @@
     display: block;
     width: 100%;
     /* Leaves room for the controls below on short, wide screens. */
-    max-height: 70vh;
+    max-height: 62vh;
+  }
+
+  .lock {
+    fill: var(--text);
+    text-anchor: middle;
+    font-size: 17px;
   }
 </style>
