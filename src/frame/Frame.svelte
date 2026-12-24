@@ -1,0 +1,80 @@
+<!-- The layout every Visualizer shares: diagram, controls below, event log and explanation at the side. -->
+<script lang="ts">
+  import type { Snippet } from 'svelte'
+  import type { LoggedEvent } from '../engine'
+  import EventLog from './EventLog.svelte'
+  import PlaybackControls from './PlaybackControls.svelte'
+
+  interface Props {
+    title: string
+    playback: {
+      playing: boolean
+      play(): void
+      pause(): void
+      current: { events: LoggedEvent[] }
+    }
+    describe: (event: LoggedEvent) => string
+    diagram: Snippet
+    actions: Snippet
+    explanation: Snippet
+  }
+
+  let { title, playback, describe, diagram, actions, explanation }: Props = $props()
+</script>
+
+<main>
+  <header>
+    <a href="#/">All visualizers</a>
+    <h1>{title}</h1>
+  </header>
+
+  <div class="stage">
+    <section class="panel" aria-label="Diagram">{@render diagram()}</section>
+    <section class="controls" aria-label="Controls">
+      <PlaybackControls {playback} />
+      {@render actions()}
+    </section>
+  </div>
+
+  <aside>
+    <div class="panel"><EventLog events={playback.current.events} {describe} /></div>
+    <section class="panel" aria-label="Explanation">{@render explanation()}</section>
+  </aside>
+</main>
+
+<style>
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    gap: 1rem;
+    padding: 1rem;
+  }
+
+  header {
+    grid-column: 1 / -1;
+  }
+
+  h1 {
+    margin: 0.25rem 0 0;
+  }
+
+  .stage,
+  aside {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .panel {
+    padding: 0 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.6rem;
+    background: var(--surface);
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+</style>

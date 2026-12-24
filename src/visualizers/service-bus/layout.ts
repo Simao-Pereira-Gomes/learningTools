@@ -1,0 +1,19 @@
+import type { ActorId } from '../../engine'
+import { PRODUCER } from './rules'
+
+export const WIDTH = 720
+export const HEIGHT = 300
+export const BOX = { width: 160, height: 90 }
+
+export interface Point {
+  x: number
+  y: number
+}
+
+/** The centre of each Actor. Consumers share the right-hand column. */
+export function position(id: ActorId, consumerIds: ActorId[]): Point {
+  if (id === PRODUCER) return { x: 100, y: HEIGHT / 2 }
+  if (id === 'queue') return { x: WIDTH / 2, y: HEIGHT / 2 }
+  const index = consumerIds.indexOf(id)
+  return { x: WIDTH - 100, y: (HEIGHT * (index + 1)) / (consumerIds.length + 1) }
+}

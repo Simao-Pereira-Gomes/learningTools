@@ -1,0 +1,66 @@
+<script lang="ts">
+  import type { Replay } from '../../engine'
+  import ActorBox from './ActorBox.svelte'
+  import { HEIGHT, position, WIDTH } from './layout'
+  import MessageDot from './MessageDot.svelte'
+  import { actorName } from './names'
+  import { PRODUCER, type State } from './rules'
+
+  let { replay }: { replay: Replay<State> } = $props()
+
+  const queue = $derived(replay.state.queue)
+  const consumers = $derived(replay.state.consumers)
+  const consumerIds = $derived(consumers.map((c) => c.id))
+
+  const queueAt = $derived(position(queue.id, consumerIds))
+  const processing = $derived(
+    consumers.flatMap(({ id, message }) =>
+      message ? [{ id, message, at: position(id, consumerIds) }] : [],
+    ),
+  )
+  const travelling = $derived(
+    replay.inFlight.map(({ message, from, to, sentAt, arrivesAt }) => {
+      const start = position(from, consumerIds)
+      const end = position(to, consumerIds)
+      const done = (replay.moment - sentAt) / (arrivesAt - sentAt)
+      return {
+        id: message.id,
+        x: start.x + (end.x - start.x) * done,
+        y: start.y + (end.y - start.y) * done,
+        label: `${message.id} moving from ${actorName(from)} to ${actorName(to)}`,
+      }
+    }),
+  )
+</script>
+
+<svg viewBox="0 0 {WIDTH} {HEIGHT}">
+  <ActorBox name={actorName(PRODUCER)} at={position(PRODUCER, consumerIds)} />
+  <ActorBox name={actorName(queue.id)} at={position(queue.id, consumerIds)} />
+  {#each consumers as consumer (consumer.id)}
+    <ActorBox name={actorName(consumer.id)} at={position(consumer.id, consumerIds)} />
+  {/each}
+
+  {#each queue.waiting as message, index (message.id)}
+    <MessageDot
+      x={queueAt.x - 56 + (index % 5) * 28}
+      y={queueAt.y + 22}
+      text={message.id}
+      label="{message.id} waiting in {actorName(queue.id)}"
+    />
+  {/each}
+
+  {#each processing as { id, message, at } (id)}
+    <MessageDot x={at.x} y={at.y + 22} text={message.id} label="{actorName(id)} is processing {message.id}" />
+  {/each}
+
+  {#each travelling as dot (dot.id)}
+    <MessageDot x={dot.x} y={dot.y + 22} text={dot.id} label={dot.label} />
+  {/each}
+</svg>
+
+<style>
+  svg {
+    display: block;
+    width: 100%;
+  }
+</style>
