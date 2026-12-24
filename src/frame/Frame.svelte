@@ -45,7 +45,7 @@
 <style>
   main {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 22rem;
+    grid-template-columns: minmax(0, 1fr) clamp(16rem, 28vw, 22rem);
     gap: 1rem;
     padding: 1rem;
   }
