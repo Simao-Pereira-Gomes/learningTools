@@ -12,11 +12,15 @@ interface Scheduled {
  *
  * At any Moment, work already scheduled for it happens before the Actions taken
  * at it, so a new Action never changes what happened before it.
+ *
+ * With `maxEvents`, the replay stops partway through, as soon as that many
+ * events are logged, and its `moment` is that of the last thing that happened.
  */
 export function replay<State, Action, Task>(
   rules: Rules<State, Action, Task>,
   run: Run<Action>,
   moment: Moment,
+  maxEvents = Infinity,
 ): Replay<State> {
   const state = rules.setup()
   const events: LoggedEvent[] = []
@@ -55,10 +59,10 @@ export function replay<State, Action, Task>(
   const actions = run.actions.filter((a) => a.at <= moment).sort((a, b) => a.at - b.at)
   let next = 0
 
-  for (;;) {
+  while (events.length < maxEvents) {
     const actionAt = actions[next]?.at ?? Infinity
     const workAt = agenda[0]?.due ?? Infinity
-    if (workAt <= actionAt && workAt <= moment) {
+    if (agenda.length > 0 && workAt <= actionAt && workAt <= moment) {
       now = workAt
       agenda.shift()!.execute()
     } else if (next < actions.length) {
@@ -70,5 +74,6 @@ export function replay<State, Action, Task>(
   }
 
   const inFlight = agenda.flatMap((item) => item.transit ?? [])
-  return { moment, state, events, inFlight }
+  const reached = events.length < maxEvents ? moment : now
+  return { moment: reached, state, events, inFlight, actionsApplied: next }
 }

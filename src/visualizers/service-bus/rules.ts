@@ -1,19 +1,28 @@
 import { createConsumer, dispatch, release, type Consumer } from '../../blocks/consumer'
-import { createQueue, type Queue } from '../../blocks/queue'
+import { createQueue, enqueue, putBack, takeLock, type Queue, type QueuedMessage } from '../../blocks/queue'
 import type { Rules, Sim } from '../../engine'
 
 export const PRODUCER = 'producer'
 
 const TRAVEL_MS = 1000
 const PROCESSING_MS = 1000
+/** Longer than the lock, so a slow Consumer loses it. */
+const SLOW_PROCESSING_MS = 12_000
+/** Far shorter than the real default of one minute, to be watchable. */
+export const LOCK_MS = 8000
 export const MAX_CONSUMERS = 4
 
 export type Action =
   | { type: 'send'; body: string }
   | { type: 'addConsumer' }
   | { type: 'removeConsumer'; consumerId: string }
+  | { type: 'complete'; consumerId: string }
+  | { type: 'abandon'; consumerId: string }
+  | { type: 'crash'; consumerId: string }
+  | { type: 'slowDown'; consumerId: string }
+  | { type: 'speedUp'; consumerId: string }
 
-export type Task = { type: 'processed'; consumerId: string }
+export type Task = { type: 'processed' | 'leave'; consumerId: string } | { type: 'lockExpired'; token: string }
 
 export interface State {
   queue: Queue
@@ -23,12 +32,50 @@ export interface State {
 }
 
 function deliver(state: State, sim: Sim<Task>) {
-  dispatch(state.queue, state.consumers, sim, TRAVEL_MS)
+  for (const { token } of dispatch(state.queue, state.consumers, sim, TRAVEL_MS, LOCK_MS)) {
+    sim.after(LOCK_MS, { type: 'lockExpired', token })
+  }
 }
 
 function remove(state: State, consumer: Consumer, sim: Sim<Task>) {
   state.consumers.splice(state.consumers.indexOf(consumer), 1)
   sim.record({ kind: 'consumerRemoved', actorId: consumer.id })
+}
+
+/** Leaving is a task of its own, so that a viewer can step to it. */
+function leaveNext(consumer: Consumer, sim: Sim<Task>) {
+  sim.after(0, { type: 'leave', consumerId: consumer.id })
+}
+
+/** The Consumer is done with its Message and free for another. */
+function finish(state: State, consumer: Consumer, sim: Sim<Task>) {
+  release(consumer, sim.now)
+  if (consumer.stopping) leaveNext(consumer, sim)
+  deliver(state, sim)
+}
+
+/** A Message that was abandoned, or whose lock expired, is available again. */
+function makeAvailable(state: State, message: QueuedMessage) {
+  putBack(state.queue, message)
+}
+
+/**
+ * The Consumer completes or abandons its Message. Either fails once the lock has
+ * gone. `processed` in the event log means processed and completed.
+ */
+function settle(state: State, consumer: Consumer, how: 'processed' | 'abandoned', sim: Sim<Task>) {
+  const messageId = consumer.message!.id
+  const message = takeLock(state.queue, consumer.lockToken!)
+  sim.record({ kind: message ? how : 'lockLost', actorId: consumer.id, messageId })
+  if (message && how === 'abandoned') makeAvailable(state, message)
+  finish(state, consumer, sim)
+}
+
+/** Schedules the end of processing, replacing any earlier schedule. */
+function work(consumer: Consumer, sim: Sim<Task>) {
+  const duration = consumer.slow ? SLOW_PROCESSING_MS : PROCESSING_MS
+  consumer.finishesAt = Math.max(sim.now, consumer.receivedAt + duration)
+  sim.after(consumer.finishesAt - sim.now, { type: 'processed', consumerId: consumer.id })
 }
 
 /** What differs between the starting points of Runs. */
@@ -41,9 +88,33 @@ const behaviour: Omit<Rules<State, Action, Task>, 'setup'> = {
     if (action.type === 'removeConsumer') {
       const consumer = state.consumers.find((c) => c.id === action.consumerId)
       if (!consumer || consumer.stopping) return
-      if (!consumer.busy) return remove(state, consumer, sim)
+      if (!consumer.busy || consumer.crashed) return remove(state, consumer, sim)
       consumer.stopping = true
       sim.record({ kind: 'consumerStopping', actorId: consumer.id })
+      return
+    }
+    if (action.type === 'complete' || action.type === 'abandon') {
+      const consumer = state.consumers.find((c) => c.id === action.consumerId)
+      if (consumer?.message) settle(state, consumer, action.type === 'complete' ? 'processed' : 'abandoned', sim)
+      return
+    }
+    if (action.type === 'crash') {
+      const consumer = state.consumers.find((c) => c.id === action.consumerId)
+      if (!consumer || consumer.crashed) return
+      // Nothing is settled, so its lock is left to expire.
+      release(consumer, sim.now)
+      consumer.crashed = true
+      sim.record({ kind: 'consumerCrashed', actorId: consumer.id })
+      if (consumer.stopping) leaveNext(consumer, sim)
+      return
+    }
+    if (action.type === 'slowDown' || action.type === 'speedUp') {
+      const consumer = state.consumers.find((c) => c.id === action.consumerId)
+      const slow = action.type === 'slowDown'
+      if (!consumer || consumer.crashed || consumer.slow === slow) return
+      consumer.slow = slow
+      sim.record({ kind: slow ? 'consumerSlowed' : 'consumerSpedUp', actorId: consumer.id })
+      if (consumer.message) work(consumer, sim)
       return
     }
     if (action.type === 'addConsumer') {
@@ -61,23 +132,38 @@ const behaviour: Omit<Rules<State, Action, Task>, 'setup'> = {
 
   arrive(state, { message, to }, sim) {
     if (to === state.queue.id) {
-      state.queue.waiting.push(message)
+      enqueue(state.queue, message)
       sim.record({ kind: 'enqueued', actorId: to, messageId: message.id })
       deliver(state, sim)
       return
     }
-    const consumer = state.consumers.find((c) => c.id === to)!
+    const consumer = state.consumers.find((c) => c.id === to)
+    // A Consumer that crashed never gets it, and the lock expires.
+    if (!consumer || consumer.crashed) return
     consumer.message = message
     sim.record({ kind: 'received', actorId: to, messageId: message.id })
-    sim.after(PROCESSING_MS, { type: 'processed', consumerId: to })
+    consumer.receivedAt = sim.now
+    work(consumer, sim)
   },
 
   wake(state, task, sim) {
-    const consumer = state.consumers.find((c) => c.id === task.consumerId)!
-    sim.record({ kind: 'processed', actorId: consumer.id, messageId: consumer.message!.id })
-    release(consumer, sim.now)
-    if (consumer.stopping) remove(state, consumer, sim)
-    deliver(state, sim)
+    if (task.type === 'lockExpired') {
+      // Nothing to do if the Message was settled in time.
+      const message = takeLock(state.queue, task.token)
+      if (!message) return
+      sim.record({ kind: 'lockExpired', actorId: state.queue.id, messageId: message.id })
+      makeAvailable(state, message)
+      deliver(state, sim)
+      return
+    }
+    const consumer = state.consumers.find((c) => c.id === task.consumerId)
+    if (task.type === 'leave') {
+      // It may already have left, by crashing.
+      if (consumer) remove(state, consumer, sim)
+      return
+    }
+    // Out of date if the Consumer has since settled that Message, changed speed or left.
+    if (consumer?.finishesAt === sim.now) settle(state, consumer, 'processed', sim)
   },
 }
 

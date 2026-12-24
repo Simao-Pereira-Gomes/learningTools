@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { replay, type TimedAction } from '../../engine'
+import { replay, stepForward, type TimedAction } from '../../engine'
 import { rulesFor, type Action } from './rules'
 import { findScenario, scenarios } from './scenarios'
 
@@ -109,6 +109,16 @@ describe(`removing a Consumer (${QUEUES})`, () => {
       'processed',
       'consumerRemoved',
     ])
+  })
+
+  test('a busy Consumer finishing and leaving are two steps', () => {
+    const run = { seed: 1, actions: [send(0, 'a'), removeConsumer(1500, 'consumer-1')] }
+    let position = replay(rules, run, 0, 0)
+    while (position.events.at(-1)?.kind !== 'consumerRemoved') {
+      const next = stepForward(rules, run, position)
+      expect(next.events).toHaveLength(position.events.length + 1)
+      position = next
+    }
   })
 
   test('a number is never given to a second Consumer', () => {
