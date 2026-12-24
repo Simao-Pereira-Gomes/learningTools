@@ -33,7 +33,7 @@ test('the Scenario on filtered Subscriptions has its own link, explanation and S
   await expect(explanation(page)).toContainText('Simplification note')
 
   await page.reload()
-  await expect(diagram(page).getByText('europe', { exact: true })).toBeVisible()
+  await expect(controls(page).getByRole('list', { name: 'Subscriptions' })).toContainText('europe')
   await expect(explanation(page).getByRole('link', { name: 'Topic sandbox' })).toBeVisible()
 })
 
