@@ -52,7 +52,7 @@
       const at = position(id, ids);
       return heldTokens(id, {
         items: queue.waiting,
-        at: { x: at.x, y: at.y + 28 },
+        at: { x: at.x, y: at.y + 24 },
         perRow: 5,
         phase: "waiting",
         label: (message) => `${name} holds ${message}`,
@@ -92,6 +92,7 @@
       status={short(describeFilter(filter))}
       at={position(id, ids)}
       {...SUBSCRIPTION_BOX}
+      compact
     />
   {/each}
 

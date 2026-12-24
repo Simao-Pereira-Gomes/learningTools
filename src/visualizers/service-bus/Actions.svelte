@@ -28,7 +28,7 @@
     + Consumer
   </Button>
   <Button
-    variant="ghost"
+    variant="outline"
     aria-label="Remove consumer"
     disabled={!newest}
     onclick={() => perform({ type: "removeConsumer", consumerId: newest!.id })}

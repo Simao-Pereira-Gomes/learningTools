@@ -11,6 +11,8 @@
     width?: number;
     height?: number;
     tone?: "primary" | "warn" | "destructive";
+    /** Everything on one line at the top, leaving the box to what it holds. */
+    compact?: boolean;
   }
 
   let {
@@ -21,6 +23,7 @@
     width = BOX.width,
     height = BOX.height,
     tone,
+    compact = false,
   }: Props = $props();
 
   const top = $derived(at.y - height / 2);
@@ -34,11 +37,21 @@
     {height}
     rx={kind === "queue" ? height / 2 : 16}
   />
-  <ActorIcon {kind} x={at.x - 8} y={top + 12} />
-  <text x={at.x} y={top + 52}>
+  <ActorIcon
+    {kind}
+    x={compact ? at.x - width / 2 + 12 : at.x - 8}
+    y={top + 12}
+  />
+  <text x={at.x} y={top + (compact ? 26 : 52)}>
     {name}
     {#if status}
-      <tspan x={at.x} dy="22">({status})</tspan>
+      <tspan
+        x={compact ? undefined : at.x}
+        dx={compact ? 6 : 0}
+        dy={compact ? 0 : 22}
+      >
+        ({status})
+      </tspan>
     {/if}
   </text>
 </g>
