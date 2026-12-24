@@ -31,6 +31,14 @@ export function shareRun<State, Action, Task>(
 }
 
 /**
+ * Whether replaying a shared Run here shows what its sender saw. It can differ
+ * once the Engine or a Visualizer's rules have changed.
+ */
+export function replaysAsShared<State, Action, Task>(rules: Rules<State, Action, Task>, shared: SharedRun<Action>): boolean {
+  return fingerprint(replay(rules, shared.run, shared.moment, shared.maxEvents)) === shared.fingerprint
+}
+
+/**
  * A short hash of what there is to see: the state and the Messages in flight.
  * The state must be plain data, as JSON would hold it. Key order does not matter.
  */
@@ -50,20 +58,41 @@ async function pipe(bytes: BufferSource, through: CompressionStream | Decompress
   return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(through)).arrayBuffer())
 }
 
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+
+/** Only the outline. What an Action holds is for the Visualizer's rules. */
+function isSharedRun(value: unknown): value is SharedRun<unknown> {
+  if (!isObject(value) || !isObject(value.run)) return false
+  const { visualizer, scenario, engine, moment, maxEvents, fingerprint, run } = value
+  return (
+    typeof visualizer === 'string' &&
+    typeof scenario === 'string' &&
+    typeof engine === 'number' &&
+    typeof moment === 'number' &&
+    (maxEvents === undefined || typeof maxEvents === 'number') &&
+    typeof fingerprint === 'string' &&
+    typeof run.seed === 'number' &&
+    Array.isArray(run.actions) &&
+    run.actions.every((timed) => isObject(timed) && typeof timed.at === 'number' && isObject(timed.action))
+  )
+}
+
 /** Compressed, in characters that a URL fragment takes unescaped (base64url). */
 export async function encodeShare<Action>(shared: SharedRun<Action>): Promise<string> {
   const json = new TextEncoder().encode(JSON.stringify(shared))
-  const bytes = await pipe(json, new CompressionStream('deflate-raw'))
+  const bytes = await pipe(json, new CompressionStream('gzip'))
   return btoa(String.fromCharCode(...bytes))
     .replaceAll('+', '-')
     .replaceAll('/', '_')
     .replace(/=+$/, '')
 }
 
-/** Rejects if the code cannot be read. */
+/** Rejects if the code is damaged: gzip carries a checksum of what it holds. */
 export async function decodeShare<Action>(code: string): Promise<SharedRun<Action>> {
   const binary = atob(code.replaceAll('-', '+').replaceAll('_', '/'))
   const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0))
-  const json = await pipe(bytes, new DecompressionStream('deflate-raw'))
-  return JSON.parse(new TextDecoder().decode(json))
+  const json = await pipe(bytes, new DecompressionStream('gzip'))
+  const shared: unknown = JSON.parse(new TextDecoder().decode(json))
+  if (!isSharedRun(shared)) throw new Error('Not a shared Run')
+  return shared as SharedRun<Action>
 }

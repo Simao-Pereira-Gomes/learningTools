@@ -1,13 +1,14 @@
 import {
   addAction,
   replay,
+  replaysAsShared,
   shareRun,
   stepBack,
   stepForward,
-  type Position,
   type Replay,
   type Rules,
   type Run,
+  type SharedRun,
 } from '../engine'
 
 // A hidden tab stops animation frames. Without a cap, simulated time would jump on return.
@@ -19,7 +20,7 @@ const MAX_FRAME_MS = 100
  *
  * With `shared`, it starts paused at that position in that Run.
  */
-export function createPlayback<State, Action, Task>(rules: Rules<State, Action, Task>, shared?: Position<Action>) {
+export function createPlayback<State, Action, Task>(rules: Rules<State, Action, Task>, shared?: SharedRun<Action>) {
   const seed = shared?.run.seed ?? 1
   let run = $state.raw<Run<Action>>(shared?.run ?? { seed, actions: [] })
   let moment = $state(shared?.moment ?? 0)
@@ -27,6 +28,7 @@ export function createPlayback<State, Action, Task>(rules: Rules<State, Action, 
   let maxEvents = $state(shared?.maxEvents ?? Infinity)
   let playing = $state(!shared)
   let speed = $state(1)
+  let differsFromShared = $state(shared ? !replaysAsShared(rules, shared) : false)
   const current = $derived(replay(rules, run, moment, maxEvents))
 
   function pauseAt(position: Replay<State>) {
@@ -51,6 +53,10 @@ export function createPlayback<State, Action, Task>(rules: Rules<State, Action, 
   return {
     get current() {
       return current
+    },
+    /** Whether what was opened from a Share link is not what its sender saw. */
+    get differsFromShared() {
+      return differsFromShared
     },
     get playing() {
       return playing
@@ -82,6 +88,7 @@ export function createPlayback<State, Action, Task>(rules: Rules<State, Action, 
       run = { seed, actions: [] }
       moment = 0
       maxEvents = Infinity
+      differsFromShared = false
     },
     /** What a Share link needs to bring a recipient to this position. */
     share(visualizer: string, scenario: string) {

@@ -10,6 +10,7 @@
     title: string
     playback: ComponentProps<typeof PlaybackControls>['playback'] & {
       current: { events: LoggedEvent[] }
+      differsFromShared: boolean
     }
     describe: (event: LoggedEvent) => string
     /** Makes a Share link to what is on screen. */
@@ -26,6 +27,11 @@
   <header>
     <a href="#/">All visualizers</a>
     <h1>{title}</h1>
+    {#if playback.differsFromShared}
+      <p role="alert">
+        This replay differs from what was shared, because the simulation has changed since the link was made.
+      </p>
+    {/if}
   </header>
 
   <div class="stage">
@@ -57,6 +63,13 @@
 
   h1 {
     margin: 0.25rem 0 0;
+  }
+
+  [role='alert'] {
+    margin: 0.5rem 0 0;
+    padding: 0.5rem 1rem;
+    border: 2px solid var(--accent);
+    border-radius: 0.6rem;
   }
 
   .stage,
