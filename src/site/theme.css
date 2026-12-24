@@ -1,0 +1,41 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f7f8fa, #11151c);
+  --surface: light-dark(#ffffff, #1a202a);
+  --text: light-dark(#1c2430, #eef1f6);
+  --muted: light-dark(#4a5362, #b4bdcc);
+  --border: light-dark(#727d8f, #7d889b);
+  --accent: light-dark(#1d63d1, #7fb0ff);
+  --on-accent: light-dark(#ffffff, #0b1220);
+  font-family: system-ui, sans-serif;
+  /* Larger than the browser default, to be read from the back of a room. */
+  font-size: 18px;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+button {
+  font: inherit;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  background: var(--surface);
+  color: inherit;
+  cursor: pointer;
+}
+
+a {
+  color: var(--accent);
+}

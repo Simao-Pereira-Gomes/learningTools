@@ -58,6 +58,12 @@ _Avoid_: Permalink, export
 A unit of information passed between **Actors**.
 _Avoid_: Packet
 
+**Producer**:
+An **Actor** that sends or publishes **Messages**.
+
+**Producer**:
+An **Actor** that sends or publishes **Messages**.
+
 **Consumer**:
 An **Actor** that receives and processes **Messages**.
 _Avoid_: Worker, receiver
@@ -72,6 +78,18 @@ _Avoid_: Exchange (RabbitMQ's own term)
 **Subscription**:
 A named stream of **Messages** from a **Topic**, optionally narrowed by a filter.
 _Avoid_: Binding (RabbitMQ's own term)
+
+**Peek-lock**:
+Receiving a **Message** by locking it until it is settled. The **lock** keeps other **Consumers** from taking it, and expires if it is not settled in time.
+
+**Delivery count**:
+How many times a **Message** has been handed to a **Consumer**.
+
+**Peek-lock**:
+Receiving a **Message** by locking it until it is settled. The **lock** keeps other **Consumers** from taking it, and expires if it is not settled in time.
+
+**Delivery count**:
+How many times a **Message** has been handed to a **Consumer**.
 
 **Dead-letter queue**:
 Where **Messages** that cannot be processed are set aside.

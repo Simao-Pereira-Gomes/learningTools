@@ -1,0 +1,4 @@
+sh .husky/check-branch.sh
+npx lint-staged
+npm run check
+npm run test
