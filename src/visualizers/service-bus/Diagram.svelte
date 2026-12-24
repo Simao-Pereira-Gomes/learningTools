@@ -34,10 +34,15 @@
 </script>
 
 <svg viewBox="0 0 {WIDTH} {HEIGHT}">
-  <ActorBox name={actorName(PRODUCER)} at={position(PRODUCER, consumerIds)} />
-  <ActorBox name={actorName(queue.id)} at={position(queue.id, consumerIds)} />
+  <ActorBox kind="producer" name={actorName(PRODUCER)} at={position(PRODUCER, consumerIds)} />
+  <ActorBox kind="queue" name={actorName(queue.id)} at={position(queue.id, consumerIds)} />
   {#each consumers as consumer (consumer.id)}
-    <ActorBox name={actorName(consumer.id)} at={position(consumer.id, consumerIds)} />
+    <ActorBox
+      kind="consumer"
+      name={actorName(consumer.id)}
+      status={consumer.stopping ? 'stopping' : undefined}
+      at={position(consumer.id, consumerIds)}
+    />
   {/each}
 
   {#each queue.waiting as message, index (message.id)}
@@ -62,5 +67,7 @@
   svg {
     display: block;
     width: 100%;
+    /* Leaves room for the controls below on short, wide screens. */
+    max-height: 70vh;
   }
 </style>

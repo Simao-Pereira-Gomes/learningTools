@@ -54,7 +54,67 @@ test('pause stops the simulation and play resumes it', async ({ page }) => {
   await expect(eventLog(page)).toHaveCount(4)
 })
 
+const diagramOf = (page: Page) => page.getByRole('region', { name: 'Diagram' })
 const click = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
+
+test('Consumers can be added and removed, and share the work', async ({ page }) => {
+  await openWithFrozenClock(page)
+  const diagram = diagramOf(page)
+
+  await click(page, 'Add consumer')
+  await expect(diagram.getByText('Consumer 2')).toBeVisible()
+  await click(page, 'Send message')
+  await click(page, 'Send message')
+  await page.clock.runFor(2500)
+  await expect(diagram.getByRole('img', { name: 'Consumer 1 is processing msg-1' })).toBeVisible()
+  await expect(diagram.getByRole('img', { name: 'Consumer 2 is processing msg-2' })).toBeVisible()
+
+  await click(page, 'Remove consumer')
+  await expect(diagram.getByText('Consumer 2 (stopping)')).toBeVisible()
+  await page.clock.runFor(1000)
+  await expect(diagram.getByText('Consumer 2')).toHaveCount(0)
+  await expect(eventLog(page).filter({ hasText: 'Consumer 2' })).toHaveText([
+    /Consumer 2 was added/,
+    /Consumer 2 received msg-2/,
+    /Consumer 2 is stopping/,
+    /Consumer 2 finished processing msg-2/,
+    /Consumer 2 was removed/,
+  ])
+
+  await click(page, 'Remove consumer')
+  await expect(page.getByRole('button', { name: 'Remove consumer' })).toBeDisabled()
+  for (let i = 0; i < 4; i++) await click(page, 'Add consumer')
+  await expect(page.getByRole('button', { name: 'Add consumer' })).toBeDisabled()
+})
+
+test('each Scenario has its own link, explanation and Simplification note', async ({ page }) => {
+  await page.goto('/#/service-bus')
+  const explanation = page.getByRole('region', { name: 'Explanation' })
+  const opens = async (title: string, path: string, consumers: number) => {
+    await expect(page).toHaveURL(new RegExp(`${path}$`))
+    await expect(explanation.getByRole('heading', { level: 2, name: title })).toBeVisible()
+    await expect(explanation).toContainText('Simplification note')
+    await expect(explanation).toContainText('point-to-point channel')
+    await expect(diagramOf(page).getByText(/^Consumer \d/)).toHaveCount(consumers)
+  }
+
+  await explanation.getByRole('link', { name: 'Competing consumers' }).click()
+  await opens('Competing consumers', '#/service-bus/competing-consumers', 3)
+  await explanation.getByRole('link', { name: 'Send and receive' }).click()
+  await opens('Sending and receiving through a queue', '#/service-bus/send-and-receive', 1)
+
+  await page.reload()
+  await opens('Sending and receiving through a queue', '#/service-bus/send-and-receive', 1)
+})
+
+test('changing Scenario starts a new Run', async ({ page }) => {
+  await openWithFrozenClock(page)
+  await click(page, 'Send message')
+  await expect(eventLog(page)).toHaveCount(1)
+
+  await page.getByRole('link', { name: 'Competing consumers' }).click()
+  await expect(eventLog(page)).toHaveCount(0)
+})
 
 test('step forward and step back move exactly one event', async ({ page }) => {
   await openWithFrozenClock(page)

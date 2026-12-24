@@ -1,5 +1,6 @@
 <script lang="ts">
   import { visualizers } from './registry'
+  import ThemeSwitch from './ThemeSwitch.svelte'
   import VisualizerList from './VisualizerList.svelte'
 
   // The route is the first segment after `#/`. Anything after it belongs to the Visualizer.
@@ -10,6 +11,8 @@
 </script>
 
 <svelte:window onhashchange={() => (id = route())} />
+
+<ThemeSwitch />
 
 {#if current}
   {#key current.id}
