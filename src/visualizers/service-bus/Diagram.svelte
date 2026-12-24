@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Replay } from '../../engine'
   import ActorBox from './ActorBox.svelte'
-  import { HEIGHT, position, WIDTH } from './layout'
+  import { DEAD_LETTER_AT, HEIGHT, position, WIDTH } from './layout'
   import MessageDot from './MessageDot.svelte'
   import { actorName } from './names'
   import { PRODUCER, type State } from './rules'
@@ -37,6 +37,7 @@
 <svg viewBox="0 0 {WIDTH} {HEIGHT}">
   <ActorBox kind="producer" name={actorName(PRODUCER)} at={position(PRODUCER, consumerIds)} />
   <ActorBox kind="queue" name={actorName(queue.id)} at={position(queue.id, consumerIds)} />
+  <ActorBox kind="queue" name="Dead-letter queue" at={DEAD_LETTER_AT} width={230} />
   {#each consumers as consumer (consumer.id)}
     <ActorBox
       kind="consumer"
@@ -52,6 +53,15 @@
       y={queueAt.y + 22}
       text={message.id}
       label="{message.id} waiting in {actorName(queue.id)}"
+    />
+  {/each}
+
+  {#each queue.deadLetters as message, index (message.id)}
+    <MessageDot
+      x={DEAD_LETTER_AT.x - 56 + (index % 5) * 28}
+      y={DEAD_LETTER_AT.y + 22}
+      text={message.id}
+      label="{message.id} in the dead-letter queue"
     />
   {/each}
 

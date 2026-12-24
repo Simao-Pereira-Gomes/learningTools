@@ -13,15 +13,23 @@ export interface Lock {
   expiresAt: Moment
 }
 
+/** A Message set aside because it could not be processed. */
+export interface DeadLetter extends QueuedMessage {
+  reason: string
+  description: string
+}
+
 /** Holds Messages until they are settled, and hands them out oldest first. */
 export interface Queue {
   id: ActorId
   waiting: QueuedMessage[]
   locked: Lock[]
+  /** The dead-letter queue. They stay until received from it. */
+  deadLetters: DeadLetter[]
 }
 
 export function createQueue(id: ActorId): Queue {
-  return { id, waiting: [], locked: [] }
+  return { id, waiting: [], locked: [], deadLetters: [] }
 }
 
 export function enqueue(queue: Queue, message: Message): void {
@@ -47,4 +55,9 @@ export function takeLock(queue: Queue, token: string): QueuedMessage | undefined
 /** Makes a Message available again, ahead of those still waiting. */
 export function putBack(queue: Queue, message: QueuedMessage): void {
   queue.waiting.unshift(message)
+}
+
+/** Sets aside a Message that is no longer waiting or locked. */
+export function deadLetter(queue: Queue, message: QueuedMessage, reason: string, description: string): void {
+  queue.deadLetters.push({ ...message, reason, description })
 }

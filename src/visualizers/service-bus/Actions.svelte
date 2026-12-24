@@ -1,6 +1,7 @@
 <script lang="ts">
   import { actorName } from './names'
-  import { MAX_CONSUMERS, type Action, type State } from './rules'
+  import DeadLetters from './DeadLetters.svelte'
+  import { BAD_BODY, MAX_CONSUMERS, type Action, type State } from './rules'
 
   let { state, perform }: { state: State; perform: (action: Action) => void } = $props()
 
@@ -8,12 +9,14 @@
 </script>
 
 <button onclick={() => perform({ type: 'send', body: 'New order' })}>Send message</button>
+<button onclick={() => perform({ type: 'send', body: BAD_BODY })}>Send bad message</button>
 <button disabled={state.consumers.length >= MAX_CONSUMERS} onclick={() => perform({ type: 'addConsumer' })}>
   Add consumer
 </button>
 <button disabled={!newest} onclick={() => perform({ type: 'removeConsumer', consumerId: newest!.id })}>
   Remove consumer
 </button>
+<DeadLetters messages={state.queue.deadLetters} />
 
 <div class="consumers">
   {#each state.consumers as { id, message, slow, crashed } (id)}
