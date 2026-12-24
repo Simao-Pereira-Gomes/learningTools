@@ -37,7 +37,9 @@
   <ActorBox name={actorName(PRODUCER)} at={position(PRODUCER, consumerIds)} />
   <ActorBox name={actorName(queue.id)} at={position(queue.id, consumerIds)} />
   {#each consumers as consumer (consumer.id)}
-    <ActorBox name={actorName(consumer.id)} at={position(consumer.id, consumerIds)} />
+    <ActorBox
+      name="{actorName(consumer.id)}{consumer.stopping ? ' (stopping)' : ''}"
+      at={position(consumer.id, consumerIds)} />
   {/each}
 
   {#each queue.waiting as message, index (message.id)}
