@@ -1,4 +1,4 @@
-import { createQueue, type Queue } from '../../../blocks/queue'
+import { createQueue, enqueue, type Queue } from '../../../blocks/queue'
 import type { Moment, Rules } from '../../../engine'
 import { PRODUCER } from '../rules'
 import { matches, type Filter, type Filterable, type Properties } from './filters'
@@ -80,7 +80,7 @@ const behaviour: Omit<Rules<State, Action>, 'setup'> = {
   arrive(state, { message, to }, sim) {
     const messageId = message.id
     if (to !== TOPIC) {
-      state.subscriptions.find((s) => s.id === to)!.queue.waiting.push(message)
+      enqueue(state.subscriptions.find((s) => s.id === to)!.queue, message)
       sim.record({ kind: 'enqueued', actorId: to, messageId })
       return
     }
