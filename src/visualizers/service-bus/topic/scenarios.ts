@@ -1,4 +1,4 @@
-import type { Scenario, Term } from '../scenarios'
+import type { Guide, Scenario, Term } from '../guide'
 import type { TopicSetup } from './rules'
 
 const PRODUCER: Term = { term: 'Producer', concept: 'message sender' }
@@ -16,7 +16,7 @@ const SIMPLIFICATION =
   'A value typed as digits is sent as a number, and true or false as a boolean. ' +
   'There can be at most four subscriptions. Travel times are made up.'
 
-export const topicSandbox: Scenario<TopicSetup> = {
+export const topicSandbox: Guide<TopicSetup> = {
   id: 'topic',
   name: 'Topic sandbox',
   title: 'Topic sandbox',
@@ -53,6 +53,9 @@ export const topicScenarios: Scenario<TopicSetup>[] = [
   },
 ]
 
-export function findTopicScenario(id: string | undefined): Scenario<TopicSetup> | undefined {
-  return [topicSandbox, ...topicScenarios].find((scenario) => scenario.id === id)
+export const topicPages = [topicSandbox, ...topicScenarios]
+
+/** The Sandbox or Scenario with this path. */
+export function findTopicScenario(id: string | undefined): Guide<TopicSetup> | undefined {
+  return topicPages.find((page) => page.id === id)
 }

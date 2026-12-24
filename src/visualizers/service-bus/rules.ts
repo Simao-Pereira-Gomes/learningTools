@@ -1,8 +1,12 @@
-import { createConsumer, dispatch, release, type Consumer } from '../../blocks/consumer'
-import { createQueue, deadLetter, enqueue, putBack, takeLock, type Queue, type QueuedMessage } from '../../blocks/queue'
+import { createConsumer, dispatch, release, type Consumer } from './consumer'
+import { createQueue, deadLetter, enqueue, putBack, takeLock, type Queue, type QueuedMessage } from './queue'
 import type { Rules, Sim } from '../../engine'
 
 export const PRODUCER = 'producer'
+export const QUEUE = 'queue'
+export const CONSUMER_PREFIX = 'consumer-'
+
+const consumerId = (number: number) => `${CONSUMER_PREFIX}${number}`
 
 const TRAVEL_MS = 1000
 const PROCESSING_MS = 1000
@@ -35,6 +39,8 @@ export interface State {
   /** How many Consumers have ever existed, so a number is never reused. */
   consumersCreated: number
 }
+
+const consumerOf = (state: State, id: string) => state.consumers.find((c) => c.id === id)
 
 function deliver(state: State, sim: Sim<Task>) {
   for (const { token } of dispatch(state.queue, state.consumers, sim, TRAVEL_MS, LOCK_MS)) {
@@ -89,14 +95,14 @@ function work(consumer: Consumer, sim: Sim<Task>) {
 }
 
 /** What differs between the starting points of Runs. */
-export interface Setup {
+export interface QueueSetup {
   consumers: number
 }
 
 const behaviour: Omit<Rules<State, Action, Task>, 'setup'> = {
   act(state, action, sim) {
     if (action.type === 'removeConsumer') {
-      const consumer = state.consumers.find((c) => c.id === action.consumerId)
+      const consumer = consumerOf(state, action.consumerId)
       if (!consumer || consumer.stopping) return
       if (!consumer.busy || consumer.crashed) return remove(state, consumer, sim)
       consumer.stopping = true
@@ -104,12 +110,12 @@ const behaviour: Omit<Rules<State, Action, Task>, 'setup'> = {
       return
     }
     if (action.type === 'complete' || action.type === 'abandon') {
-      const consumer = state.consumers.find((c) => c.id === action.consumerId)
+      const consumer = consumerOf(state, action.consumerId)
       if (consumer?.message) settle(state, consumer, action.type === 'complete' ? 'processed' : 'abandoned', sim)
       return
     }
     if (action.type === 'crash') {
-      const consumer = state.consumers.find((c) => c.id === action.consumerId)
+      const consumer = consumerOf(state, action.consumerId)
       if (!consumer || consumer.crashed) return
       // Nothing is settled, so its lock is left to expire.
       release(consumer, sim.now)
@@ -119,7 +125,7 @@ const behaviour: Omit<Rules<State, Action, Task>, 'setup'> = {
       return
     }
     if (action.type === 'slowDown' || action.type === 'speedUp') {
-      const consumer = state.consumers.find((c) => c.id === action.consumerId)
+      const consumer = consumerOf(state, action.consumerId)
       const slow = action.type === 'slowDown'
       if (!consumer || consumer.crashed || consumer.slow === slow) return
       consumer.slow = slow
@@ -129,7 +135,7 @@ const behaviour: Omit<Rules<State, Action, Task>, 'setup'> = {
     }
     if (action.type === 'addConsumer') {
       if (state.consumers.length >= MAX_CONSUMERS) return
-      const consumer = createConsumer(`consumer-${++state.consumersCreated}`, sim.now)
+      const consumer = createConsumer(consumerId(++state.consumersCreated), sim.now)
       state.consumers.push(consumer)
       sim.record({ kind: 'consumerAdded', actorId: consumer.id })
       deliver(state, sim)
@@ -137,7 +143,7 @@ const behaviour: Omit<Rules<State, Action, Task>, 'setup'> = {
     }
     const message = { id: sim.nextId('msg'), body: action.body }
     sim.record({ kind: 'sent', actorId: PRODUCER, messageId: message.id })
-    sim.send(message, PRODUCER, 'queue', TRAVEL_MS)
+    sim.send(message, PRODUCER, QUEUE, TRAVEL_MS)
   },
 
   arrive(state, { message, to }, sim) {
@@ -147,7 +153,7 @@ const behaviour: Omit<Rules<State, Action, Task>, 'setup'> = {
       deliver(state, sim)
       return
     }
-    const consumer = state.consumers.find((c) => c.id === to)
+    const consumer = consumerOf(state, to)
     // A Consumer that crashed never gets it, and the lock expires.
     if (!consumer || consumer.crashed) return
     consumer.message = message
@@ -173,7 +179,7 @@ const behaviour: Omit<Rules<State, Action, Task>, 'setup'> = {
       sim.record({ kind: 'deadLettered', actorId: state.queue.id, messageId: message.id })
       return
     }
-    const consumer = state.consumers.find((c) => c.id === task.consumerId)
+    const consumer = consumerOf(state, task.consumerId)
     if (task.type === 'leave') {
       // It may already have left, by crashing.
       if (consumer) remove(state, consumer, sim)
@@ -185,12 +191,12 @@ const behaviour: Omit<Rules<State, Action, Task>, 'setup'> = {
   },
 }
 
-export function rulesFor({ consumers }: Setup): Rules<State, Action, Task> {
+export function rulesFor({ consumers }: QueueSetup): Rules<State, Action, Task> {
   return {
     ...behaviour,
     setup: () => ({
-      queue: createQueue('queue'),
-      consumers: Array.from({ length: consumers }, (_, i) => createConsumer(`consumer-${i + 1}`)),
+      queue: createQueue(QUEUE),
+      consumers: Array.from({ length: consumers }, (_, i) => createConsumer(consumerId(i + 1))),
       consumersCreated: consumers,
     }),
   }

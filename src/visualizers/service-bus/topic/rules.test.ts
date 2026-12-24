@@ -65,6 +65,15 @@ describe(`correlation filters (${DOCS}/topic-filters#correlation-filters)`, () =
 
     expect(held(...run)).toEqual({ a: ['msg-2'] })
   })
+
+  // A filter is its conditions, so one with none, or with half of one, is a mistake.
+  test.each([
+    ['no condition', {}],
+    ['a value and no property', { properties: { '': 'EU' } }],
+    ['a property and no value', { properties: { region: '' } }],
+  ])('a filter with %s is refused', (_, conditions) => {
+    expect(held(correlated('a', conditions))).toEqual({})
+  })
 })
 
 const SQL = `${DOCS}/service-bus-messaging-sql-filter`
@@ -191,7 +200,9 @@ describe(`delivery to Subscriptions (${DOCS}/service-bus-message-loss-and-duplic
 
     expect(held(...run)).toEqual({ late: [] })
   })
+})
 
+describe(`what the broker adds to a Message (${DOCS}/message-sequencing)`, () => {
   test('each published Message keeps its properties and gets a sequence number', () => {
     const { state } = at(5000, publish(0, { region: 'EU' }), publish(100))
 

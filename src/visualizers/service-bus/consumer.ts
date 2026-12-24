@@ -1,4 +1,4 @@
-import type { ActorId, Message, Moment, Sim } from '../engine'
+import type { ActorId, Message, Moment, Sim } from '../../engine'
 import { lockNext, type Lock, type Queue } from './queue'
 
 export interface Consumer {

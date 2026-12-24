@@ -1,10 +1,12 @@
-import { createQueue, enqueue, type Queue } from '../../../blocks/queue'
+import { createQueue, enqueue, type Queue } from '../queue'
 import type { Moment, Rules } from '../../../engine'
 import { PRODUCER } from '../rules'
 import { matches, type Filter, type Filterable, type Properties } from './filters'
 import { parseSql } from './sql'
 
 export const TOPIC = 'topic'
+const SUBSCRIPTION_PREFIX = 'subscription:'
+export const subscriptionName = (id: string) => id.replace(SUBSCRIPTION_PREFIX, '')
 const TRAVEL_MS = 1000
 /** So they fit on screen. Service Bus allows 2,000. */
 export const MAX_SUBSCRIPTIONS = 4
@@ -43,8 +45,15 @@ export interface TopicSetup {
 }
 
 function createSubscription(name: string, filter: Filter): Subscription {
-  const id = `subscription:${name}`
+  const id = `${SUBSCRIPTION_PREFIX}${name}`
   return { id, name, filter, queue: createQueue(id) }
+}
+
+function correlationRefusal({ subject, properties = {} }: Filter & { type: 'correlation' }): string | undefined {
+  const conditions = Object.entries(properties)
+  if (subject === undefined && conditions.length === 0) return 'A correlation filter needs at least one condition.'
+  if (conditions.some(([name]) => name === '')) return 'Say which property the value belongs to.'
+  if (conditions.some(([, value]) => value === '')) return 'Say what the property must equal.'
 }
 
 /** Why this Subscription cannot be created, in words for the viewer, or nothing if it can. */
@@ -53,6 +62,7 @@ export function refusal(subscriptions: Subscription[], name: string, filter: Fil
   if (name === '') return 'A subscription needs a name.'
   if (name.length > MAX_NAME_LENGTH) return `A name has at most ${MAX_NAME_LENGTH} characters.`
   if (subscriptions.some((s) => s.name.toLowerCase() === name.toLowerCase())) return `${name} already exists.`
+  if (filter.type === 'correlation') return correlationRefusal(filter)
   if (filter.type !== 'sql') return
   if (filter.expression.length > MAX_SQL_LENGTH) return `A SQL filter has at most ${MAX_SQL_LENGTH} characters.`
   try {
